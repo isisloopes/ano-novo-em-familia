@@ -1,0 +1,101 @@
+import React, { useState, useEffect } from 'react';
+import { Home } from 'lucide-react';
+import { GAMES, GameId } from './types/game';
+import { Hub } from './components/Hub';
+import { GameHeader } from './components/GameHeader';
+import { BingoGame } from './games/BingoGame';
+import { MimicaGame } from './games/MimicaGame';
+import { AmigoSecretoGame } from './games/AmigoSecretoGame';
+import { StopGame } from './games/StopGame';
+import { QuemSouEuGame } from './games/QuemSouEuGame';
+import { ImpostorGame } from './games/ImpostorGame';
+import { RoletaGame } from './games/RoletaGame';
+import { CincoSegundosGame } from './games/CincoSegundosGame';
+import { BatataQuenteGame } from './games/BatataQuenteGame';
+import { EuNuncaGame } from './games/EuNuncaGame';
+import { sound } from './utils/sound';
+
+export function App() {
+  const [activeGame, setActiveGame] = useState<GameId>('hub');
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => sound.isEnabled());
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeGame]);
+
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    sound.setEnabled(next);
+    if (next) sound.click();
+  };
+
+  const currentMeta = GAMES.find((g) => g.id === activeGame);
+
+  const renderGame = () => {
+    switch (activeGame) {
+      case 'bingo':
+        return <BingoGame onOpenRoleta={() => setActiveGame('roleta')} />;
+      case 'mimica':
+        return <MimicaGame />;
+      case 'amigo-secreto':
+        return <AmigoSecretoGame />;
+      case 'stop':
+        return <StopGame />;
+      case 'quem-sou-eu':
+        return <QuemSouEuGame />;
+      case 'impostor':
+        return <ImpostorGame />;
+      case 'roleta':
+        return <RoletaGame />;
+      case 'cinco-segundos':
+        return <CincoSegundosGame />;
+      case 'batata-quente':
+        return <BatataQuenteGame />;
+      case 'eu-nunca':
+        return <EuNuncaGame />;
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="min-h-screen festive-bg text-slate-100">
+      {activeGame === 'hub' ? (
+        <Hub
+          onSelectGame={(g) => setActiveGame(g)}
+          soundEnabled={soundEnabled}
+          onToggleSound={toggleSound}
+        />
+      ) : (
+        <div className="min-h-screen flex flex-col">
+          {currentMeta && (
+            <GameHeader
+              title={currentMeta.title}
+              emoji={currentMeta.emoji}
+              onBack={() => setActiveGame('hub')}
+              soundEnabled={soundEnabled}
+              onToggleSound={toggleSound}
+            />
+          )}
+          <main className="flex-1 pb-20">{renderGame()}</main>
+
+          {/* Floating quick-return button on mobile/desktop without losing game progress */}
+          <button
+            onClick={() => {
+              sound.click();
+              setActiveGame('hub');
+            }}
+            aria-label="Voltar ao menu principal"
+            title="Voltar ao menu principal (mantém progresso)"
+            className="no-print fixed bottom-5 right-5 z-40 flex h-13 w-13 items-center justify-center rounded-full border border-amber-300/60 bg-slate-900/90 text-amber-300 shadow-2xl shadow-black/60 backdrop-blur-md hover:bg-amber-400 hover:text-slate-950 active:scale-95 transition"
+          >
+            <Home className="w-6 h-6" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;
