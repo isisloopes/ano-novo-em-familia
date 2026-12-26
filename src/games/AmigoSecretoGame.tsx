@@ -44,7 +44,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 export const AmigoSecretoGame: React.FC = () => {
   const [pairs, setPairs] = useLocalStorage<AmigoSecretoPair[]>(
-    'anf_amigo_pairs',
+    'anf_amigo_pairs_v2',
     DEFAULT_AMIGO_SECRETO_PAIRS
   );
   const [count, setCount] = useLocalStorage<number>('anf_amigo_count', 8);
@@ -604,7 +604,7 @@ export const AmigoSecretoGame: React.FC = () => {
                 }}
                 className="text-xs font-bold text-slate-400 hover:text-amber-300"
               >
-                Restaurar 46 pares padrão
+                Restaurar pares padrão ({DEFAULT_AMIGO_SECRETO_PAIRS.length})
               </button>
             </div>
           </div>
