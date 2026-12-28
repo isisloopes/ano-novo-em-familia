@@ -2,6 +2,7 @@ export interface AmigoSecretoPair {
   id: string;
   identity: string; // Frase principal: "Eu sou..."
   match: string;    // Frase complementar de quem tirou esta pessoa
+  priority?: boolean; // Prioridade no sorteio ⭐
 }
 
 export const DEFAULT_AMIGO_SECRETO_PAIRS: AmigoSecretoPair[] = [

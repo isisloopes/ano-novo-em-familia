@@ -13,6 +13,7 @@ import {
   Sparkles,
   RotateCcw,
   Edit3,
+  Star,
 } from 'lucide-react';
 import {
   AmigoSecretoPair,
@@ -70,6 +71,10 @@ export const AmigoSecretoGame: React.FC = () => {
   // Pair editor state
   const [newIdentity, setNewIdentity] = useState('');
   const [newMatch, setNewMatch] = useState('');
+  const [newIsPriority, setNewIsPriority] = useState(true);
+  const [showOnlyPriority, setShowOnlyPriority] = useState(false);
+
+  const priorityCount = pairs.filter((p) => p.priority).length;
 
   const generateDraw = () => {
     let names: string[] = [];
@@ -89,11 +94,17 @@ export const AmigoSecretoGame: React.FC = () => {
     // Closed Hamiltonian cycle: shuffled[i] gives to shuffled[(i + 1) % total]
     // Guarantees: zero self-draws, single closed cycle so everyone participates!
     const cyclePeople = shuffle(names);
-    const shuffledPairs = shuffle(pairs);
 
-    const assignedPairs: AmigoSecretoPair[] = Array.from({ length: total }, (_, idx) => {
-      return shuffledPairs[idx % shuffledPairs.length];
+    // Prioritize starred pairs first (shuffled within priority group), then fill with remaining pairs (shuffled)
+    const priorityPool = shuffle(pairs.filter((p) => p.priority));
+    const regularPool = shuffle(pairs.filter((p) => !p.priority));
+    const orderedPool = [...priorityPool, ...regularPool];
+
+    // Pick `total` pairs prioritizing starred ones, then shuffle their assignment across the cycle
+    const selectedPairs: AmigoSecretoPair[] = Array.from({ length: total }, (_, idx) => {
+      return orderedPool[idx % orderedPool.length];
     });
+    const assignedPairs = shuffle(selectedPairs);
 
     const cycleAssignments: DrawAssignment[] = cyclePeople.map((person, idx) => {
       const nextIdx = (idx + 1) % total;
@@ -178,11 +189,23 @@ export const AmigoSecretoGame: React.FC = () => {
     if (!idTrim || !matchTrim) return;
     sound.success();
     setPairs((prev) => [
-      { id: `custom-${Date.now()}`, identity: idTrim, match: matchTrim },
+      { id: `custom-${Date.now()}`, identity: idTrim, match: matchTrim, priority: newIsPriority },
       ...prev,
     ]);
     setNewIdentity('');
     setNewMatch('');
+  };
+
+  const togglePairPriority = (id: string) => {
+    sound.click();
+    setPairs((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, priority: !p.priority } : p))
+    );
+  };
+
+  const clearAllPriorities = () => {
+    sound.click();
+    setPairs((prev) => prev.map((p) => ({ ...p, priority: false })));
   };
 
   const removePair = (id: string) => {
@@ -318,6 +341,28 @@ export const AmigoSecretoGame: React.FC = () => {
               </div>
             )}
           </div>
+
+          {priorityCount > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-xs sm:text-sm">
+              <span className="inline-flex items-center gap-2 font-bold text-amber-200">
+                <Star className="w-4 h-4 fill-amber-300 text-amber-300 shrink-0" />
+                <span>
+                  <strong>{priorityCount}</strong> par{priorityCount > 1 ? 'es' : ''} marcado
+                  {priorityCount > 1 ? 's' : ''} como prioridade para entrar primeiro no sorteio!
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setTab('pairs');
+                }}
+                className="font-extrabold text-amber-300 underline hover:text-amber-100"
+              >
+                Ajustar ⭐
+              </button>
+            </div>
+          )}
 
           <button
             onClick={generateDraw}
@@ -588,15 +633,26 @@ export const AmigoSecretoGame: React.FC = () => {
                 className="rounded-2xl border border-white/15 bg-slate-950/80 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400"
               />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                onClick={addCustomPair}
-                disabled={!newIdentity.trim() || !newMatch.trim()}
-                className="inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-5 py-2.5 text-sm font-black text-slate-950 hover:bg-amber-300 disabled:opacity-40"
-              >
-                <Plus className="w-4 h-4" />
-                Adicionar par
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={addCustomPair}
+                  disabled={!newIdentity.trim() || !newMatch.trim()}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-5 py-2.5 text-sm font-black text-slate-950 hover:bg-amber-300 disabled:opacity-40"
+                >
+                  <Plus className="w-4 h-4" />
+                  Adicionar par
+                </button>
+                <label className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newIsPriority}
+                    onChange={(e) => setNewIsPriority(e.target.checked)}
+                    className="accent-amber-400 w-4 h-4 rounded"
+                  />
+                  <span>Já marcar como prioridade ⭐</span>
+                </label>
+              </div>
               <button
                 onClick={() => {
                   sound.click();
@@ -609,20 +665,77 @@ export const AmigoSecretoGame: React.FC = () => {
             </div>
           </div>
 
+          {/* Priority Filter & Info Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/25 bg-slate-900/80 px-4 py-3">
+            <div className="flex items-center gap-2 text-xs sm:text-sm">
+              <Star className="w-4 h-4 fill-amber-300 text-amber-300 shrink-0" />
+              <span className="text-slate-200 font-semibold">
+                Prioridades: <strong className="text-amber-300">{priorityCount}</strong> de {pairs.length}
+                <span className="hidden sm:inline text-slate-400">
+                  {' '}— toque na estrela para priorizar no sorteio
+                </span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setShowOnlyPriority((s) => !s);
+                }}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  showOnlyPriority
+                    ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                    : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                {showOnlyPriority ? 'Mostrar todos' : 'Ver só ⭐'}
+              </button>
+              {priorityCount > 0 && (
+                <button
+                  type="button"
+                  onClick={clearAllPriorities}
+                  className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-400 hover:text-rose-300"
+                >
+                  Limpar ⭐
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {pairs.map((p) => (
+            {(showOnlyPriority ? pairs.filter((p) => p.priority) : pairs).map((p) => (
               <div
                 key={p.id}
-                className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/75 p-4"
+                className={`flex items-start justify-between gap-3 rounded-2xl border p-4 transition ${
+                  p.priority
+                    ? 'border-amber-400/60 bg-amber-500/10 shadow-md shadow-amber-500/10'
+                    : 'border-white/10 bg-slate-900/75'
+                }`}
               >
-                <div className="space-y-1 text-sm">
+                <button
+                  type="button"
+                  onClick={() => togglePairPriority(p.id)}
+                  aria-label={p.priority ? 'Remover prioridade' : 'Marcar como prioridade'}
+                  title={p.priority ? 'Par prioritário no sorteio' : 'Marcar como prioridade no sorteio'}
+                  className={`mt-0.5 p-2 rounded-xl border transition active:scale-90 shrink-0 ${
+                    p.priority
+                      ? 'border-amber-300/60 bg-amber-400/20 text-amber-300'
+                      : 'border-white/10 bg-white/5 text-slate-500 hover:text-amber-200'
+                  }`}
+                >
+                  <Star className={`w-4 h-4 ${p.priority ? 'fill-amber-300' : ''}`} />
+                </button>
+
+                <div className="flex-1 space-y-1 text-sm min-w-0">
                   <p className="font-bold text-white">{p.identity}</p>
                   <p className="text-amber-200/90">{p.match}</p>
                 </div>
+
                 <button
                   onClick={() => removePair(p.id)}
                   aria-label="Remover par"
-                  className="p-2 rounded-xl text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 transition"
+                  className="p-2 rounded-xl text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 transition shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
