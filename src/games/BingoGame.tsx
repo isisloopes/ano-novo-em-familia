@@ -1598,21 +1598,22 @@ export const BingoGame: React.FC<BingoGameProps> = ({
             </h2>
           </div>
 
-          {/* Grand Champion Stage (Cartela Cheia) */}
+          {/* Grand Champion Stage (Cartela Cheia) — Full Body Vertical Showcase */}
           {fullCardWinner && (
             <div className="relative overflow-hidden rounded-3xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-500/25 via-yellow-500/15 to-emerald-500/15 p-5 sm:p-6 space-y-3">
               <div className="flex flex-col items-center">
-                <div className="relative inline-flex flex-col items-center pt-5">
+                <div className="relative inline-flex flex-col items-center pt-6">
                   <PlayerAvatar
                     player={findFamilyPlayer(fullCardWinner.playerName)}
                     fallbackEmoji={getAvatar(fullCardWinner.playerName)}
                     mood="celebrate"
                     size="xl"
+                    variant="fullbody"
                   />
-                  <span className="absolute -left-8 top-10 text-2xl">🎉</span>
-                  <span className="absolute -right-8 top-10 text-2xl">✨</span>
+                  <span className="absolute -left-8 top-14 text-3xl animate-bounce">🎉</span>
+                  <span className="absolute -right-8 top-14 text-3xl animate-bounce">✨</span>
                 </div>
-                <p className="mt-3 text-xs font-extrabold uppercase tracking-widest text-amber-300">
+                <p className="mt-4 text-xs font-extrabold uppercase tracking-widest text-amber-300">
                   🏆 Grande Campeão — {fullCardWinner.stageLabel}
                 </p>
                 <p className="text-2xl sm:text-4xl font-black text-white">
@@ -1657,26 +1658,28 @@ export const BingoGame: React.FC<BingoGameProps> = ({
             </div>
           )}
 
-          {/* Crying False-Alarm Corner */}
+          {/* Crying False-Alarm Corner — Full Body with Funny Speech Bubble */}
           {uniqueCryers.length > 0 && (
-            <div className="rounded-3xl border border-rose-400/45 bg-rose-950/40 p-4 sm:p-5 space-y-3">
+            <div className="rounded-3xl border border-rose-400/45 bg-rose-950/40 p-4 sm:p-5 space-y-4">
               <p className="text-xs font-extrabold uppercase tracking-wider text-rose-300">
                 😭 Cantinho do Alarme Falso — HORA DA PRENDA! 🎡
               </p>
-              <div className="flex flex-wrap justify-center gap-3">
+              <div className="flex flex-wrap justify-center gap-4">
                 {uniqueCryers.map((f) => (
                   <div
                     key={f.id}
-                    className="flex items-center gap-3 rounded-2xl border border-rose-400/40 bg-slate-950/80 px-4 py-2.5"
+                    className="flex flex-col items-center gap-2 rounded-3xl border border-rose-400/40 bg-slate-950/80 p-4"
                   >
                     <PlayerAvatar
                       player={findFamilyPlayer(f.playerName)}
                       fallbackEmoji={getAvatar(f.playerName)}
                       mood="cry"
-                      size="sm"
+                      size="md"
+                      variant="fullbody"
+                      speechBubble="NÃO FOI DESSA VEZ!"
                     />
-                    <div className="text-left">
-                      <p className="text-sm font-black text-rose-100">{f.playerName}</p>
+                    <div className="text-center">
+                      <p className="text-base font-black text-rose-100">{f.playerName}</p>
                       <p className="text-[11px] font-semibold text-rose-300">
                         Alarme falso ({PATTERN_LABELS[f.pattern]}) 💧
                       </p>

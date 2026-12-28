@@ -9,6 +9,7 @@ import {
   Sparkles,
   UserPlus,
   X,
+  Film,
 } from 'lucide-react';
 import {
   FamilyPlayer,
@@ -20,9 +21,16 @@ import {
   HAIR_COLORS,
   SHIRT_COLORS,
   defaultCartoonForGender,
+  hasAnyPlayerMedia,
 } from '../types/player';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { PlayerAvatar, AvatarMood } from './PlayerAvatar';
+import {
+  prepareMediaBlob,
+  saveMediaBlob,
+  deleteMediaBlob,
+  isVideoMime,
+} from '../utils/mediaStore';
 import { sound } from '../utils/sound';
 import { fireConfetti } from '../utils/confetti';
 
@@ -35,42 +43,7 @@ const HAIR_STYLE_LABELS: { id: HairStyle; label: string }[] = [
   { id: 'bald', label: 'Careca' },
 ];
 
-// Compress uploaded/captured photo into a clean 240x240 square JPEG (or preserve small animated GIFs!)
-function compressPhotoToSquareDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const rawUrl = String(reader.result);
-      // Keep animated GIFs intact if reasonably sized (<= 650 KB)
-      if (file.type === 'image/gif' && file.size <= 650 * 1024) {
-        resolve(rawUrl);
-        return;
-      }
-      const img = new Image();
-      img.onload = () => {
-        const size = 240;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Canvas unavailable'));
-          return;
-        }
-        // Center-crop square
-        const minSide = Math.min(img.width, img.height);
-        const sx = (img.width - minSide) / 2;
-        const sy = (img.height - minSide) / 2;
-        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-        resolve(canvas.toDataURL('image/jpeg', 0.8));
-      };
-      img.onerror = reject;
-      img.src = rawUrl;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
+const MEDIA_ACCEPT = 'image/*,video/mp4,video/webm,.mp4,.webm';
 
 export const FamilyPlayersPage: React.FC = () => {
   const [players, setPlayers] = useLocalStorage<FamilyPlayer[]>(
@@ -84,11 +57,23 @@ export const FamilyPlayersPage: React.FC = () => {
   const [nickname, setNickname] = useState('');
   const [gender, setGender] = useState<PlayerGender>('F');
   const [avatarType, setAvatarType] = useState<'photo' | 'cartoon'>('cartoon');
+
+  // IndexedDB media references
+  const [photoMediaId, setPhotoMediaId] = useState<string | undefined>(undefined);
+  const [photoMime, setPhotoMime] = useState<string | undefined>(undefined);
+  const [celebrateMediaId, setCelebrateMediaId] = useState<string | undefined>(undefined);
+  const [celebrateMime, setCelebrateMime] = useState<string | undefined>(undefined);
+  const [cryMediaId, setCryMediaId] = useState<string | undefined>(undefined);
+  const [cryMime, setCryMime] = useState<string | undefined>(undefined);
+
+  // Legacy data URLs (preserved when editing old players)
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
   const [celebratePhotoDataUrl, setCelebratePhotoDataUrl] = useState<string | undefined>(undefined);
   const [cryPhotoDataUrl, setCryPhotoDataUrl] = useState<string | undefined>(undefined);
+
   const [cartoon, setCartoon] = useState<CartoonConfig>(() => defaultCartoonForGender('F'));
   const [previewMood, setPreviewMood] = useState<AvatarMood>('normal');
+  const [uploadingSlot, setUploadingSlot] = useState<'normal' | 'celebrate' | 'cry' | null>(null);
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -101,6 +86,12 @@ export const FamilyPlayersPage: React.FC = () => {
     setNickname('');
     setGender('F');
     setAvatarType('cartoon');
+    setPhotoMediaId(undefined);
+    setPhotoMime(undefined);
+    setCelebrateMediaId(undefined);
+    setCelebrateMime(undefined);
+    setCryMediaId(undefined);
+    setCryMime(undefined);
     setPhotoDataUrl(undefined);
     setCelebratePhotoDataUrl(undefined);
     setCryPhotoDataUrl(undefined);
@@ -123,22 +114,51 @@ export const FamilyPlayersPage: React.FC = () => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setUploadingSlot(slot);
     try {
-      const dataUrl = await compressPhotoToSquareDataUrl(file);
+      const { blob, mimeType } = await prepareMediaBlob(file);
+      const newMediaId = `media-${slot}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      await saveMediaBlob(newMediaId, blob, mimeType);
+
       if (slot === 'normal') {
-        setPhotoDataUrl(dataUrl);
+        setPhotoMediaId(newMediaId);
+        setPhotoMime(mimeType);
+        setPhotoDataUrl(undefined);
         setPreviewMood('normal');
       } else if (slot === 'celebrate') {
-        setCelebratePhotoDataUrl(dataUrl);
+        setCelebrateMediaId(newMediaId);
+        setCelebrateMime(mimeType);
+        setCelebratePhotoDataUrl(undefined);
         setPreviewMood('celebrate');
       } else {
-        setCryPhotoDataUrl(dataUrl);
+        setCryMediaId(newMediaId);
+        setCryMime(mimeType);
+        setCryPhotoDataUrl(undefined);
         setPreviewMood('cry');
       }
       setAvatarType('photo');
       sound.success();
     } catch {
       sound.skip();
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const clearSlot = (slot: 'normal' | 'celebrate' | 'cry') => {
+    sound.click();
+    if (slot === 'normal') {
+      setPhotoMediaId(undefined);
+      setPhotoMime(undefined);
+      setPhotoDataUrl(undefined);
+    } else if (slot === 'celebrate') {
+      setCelebrateMediaId(undefined);
+      setCelebrateMime(undefined);
+      setCelebratePhotoDataUrl(undefined);
+    } else {
+      setCryMediaId(undefined);
+      setCryMime(undefined);
+      setCryPhotoDataUrl(undefined);
     }
   };
 
@@ -146,17 +166,28 @@ export const FamilyPlayersPage: React.FC = () => {
     const trimmedName = name.trim();
     if (!trimmedName) return;
 
-    const hasAnyPhoto = Boolean(photoDataUrl || celebratePhotoDataUrl || cryPhotoDataUrl);
-    const payload: FamilyPlayer = {
-      id: editingId ?? `fp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    const draftCheck: FamilyPlayer = {
+      id: 'check',
       name: trimmedName,
-      nickname: nickname.trim() || undefined,
       gender,
-      avatarType: avatarType === 'photo' && hasAnyPhoto ? 'photo' : 'cartoon',
+      avatarType,
+      photoMediaId,
+      photoMime,
+      celebrateMediaId,
+      celebrateMime,
+      cryMediaId,
+      cryMime,
       photoDataUrl,
       celebratePhotoDataUrl,
       cryPhotoDataUrl,
       cartoon,
+    };
+
+    const payload: FamilyPlayer = {
+      ...draftCheck,
+      id: editingId ?? `fp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      nickname: nickname.trim() || undefined,
+      avatarType: avatarType === 'photo' && hasAnyPlayerMedia(draftCheck) ? 'photo' : 'cartoon',
     };
 
     if (editingId) {
@@ -177,6 +208,12 @@ export const FamilyPlayersPage: React.FC = () => {
     setNickname(p.nickname ?? '');
     setGender(p.gender);
     setAvatarType(p.avatarType);
+    setPhotoMediaId(p.photoMediaId);
+    setPhotoMime(p.photoMime);
+    setCelebrateMediaId(p.celebrateMediaId);
+    setCelebrateMime(p.celebrateMime);
+    setCryMediaId(p.cryMediaId);
+    setCryMime(p.cryMime);
     setPhotoDataUrl(p.photoDataUrl);
     setCelebratePhotoDataUrl(p.celebratePhotoDataUrl);
     setCryPhotoDataUrl(p.cryPhotoDataUrl);
@@ -185,23 +222,47 @@ export const FamilyPlayersPage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const deletePlayer = (id: string) => {
+  const deletePlayer = async (p: FamilyPlayer) => {
     sound.click();
-    setPlayers((prev) => prev.filter((p) => p.id !== id));
-    if (editingId === id) resetForm();
+    setPlayers((prev) => prev.filter((item) => item.id !== p.id));
+    if (editingId === p.id) resetForm();
+    // Clean up IndexedDB blobs
+    if (p.photoMediaId) await deleteMediaBlob(p.photoMediaId);
+    if (p.celebrateMediaId) await deleteMediaBlob(p.celebrateMediaId);
+    if (p.cryMediaId) await deleteMediaBlob(p.cryMediaId);
   };
 
-  const hasAnyDraftPhoto = Boolean(photoDataUrl || celebratePhotoDataUrl || cryPhotoDataUrl);
   const draftPlayer: FamilyPlayer = {
     id: 'preview',
     name: name || 'Preview',
     gender,
-    avatarType: avatarType === 'photo' && hasAnyDraftPhoto ? 'photo' : 'cartoon',
+    avatarType:
+      avatarType === 'photo' &&
+      Boolean(
+        photoMediaId ||
+          celebrateMediaId ||
+          cryMediaId ||
+          photoDataUrl ||
+          celebratePhotoDataUrl ||
+          cryPhotoDataUrl
+      )
+        ? 'photo'
+        : 'cartoon',
+    photoMediaId,
+    photoMime,
+    celebrateMediaId,
+    celebrateMime,
+    cryMediaId,
+    cryMime,
     photoDataUrl,
     celebratePhotoDataUrl,
     cryPhotoDataUrl,
     cartoon,
   };
+
+  const hasNormal = Boolean(photoMediaId || photoDataUrl);
+  const hasCelebrate = Boolean(celebrateMediaId || celebratePhotoDataUrl);
+  const hasCry = Boolean(cryMediaId || cryPhotoDataUrl);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-5 pb-16 space-y-6">
@@ -228,11 +289,17 @@ export const FamilyPlayersPage: React.FC = () => {
           )}
         </div>
 
-        {/* Live Avatar Preview + Mood Tester */}
+        {/* Full-Body Vertical Preview (aspect 2/3, object-contain) + Mood Tester */}
         <div className="flex flex-col sm:flex-row items-center gap-5 rounded-3xl border border-white/10 bg-slate-950/70 p-5">
           <div className="flex flex-col items-center gap-3">
             <div className="pt-4">
-              <PlayerAvatar player={draftPlayer} mood={previewMood} size="xl" />
+              <PlayerAvatar
+                player={draftPlayer}
+                mood={previewMood}
+                size="lg"
+                variant="fullbody"
+                speechBubble={previewMood === 'cry' ? 'NÃO FOI DESSA VEZ!' : undefined}
+              />
             </div>
             <div className="flex items-center gap-1.5">
               {(
@@ -321,7 +388,7 @@ export const FamilyPlayersPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Avatar Style Switcher: Photo vs Cartoon */}
+        {/* Avatar Style Switcher: Photo/Video vs Cartoon */}
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-slate-950/75 p-1">
             <button
@@ -336,8 +403,8 @@ export const FamilyPlayersPage: React.FC = () => {
                   : 'text-slate-300 hover:bg-white/5'
               }`}
             >
-              <Camera className="w-4 h-4" />
-              Foto (Câmera / Galeria)
+              <Film className="w-4 h-4" />
+              Foto / Vídeo / GIF
             </button>
             <button
               type="button"
@@ -359,7 +426,7 @@ export const FamilyPlayersPage: React.FC = () => {
           {avatarType === 'photo' ? (
             <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 space-y-4">
               <p className="text-xs text-slate-300 text-center">
-                Envie uma foto ou <strong>avatares prontos (JPG, PNG ou GIF animado!)</strong>. Você pode enviar só o <strong>Normal</strong> ou os <strong>3 humores separados</strong> para trocar automaticamente na comemoração e no choro!
+                Envie fotos ou <strong>vídeos curtos (.mp4, .webm) e GIFs</strong> de corpo inteiro! Salvos em alta capacidade no aparelho (IndexedDB, 100% offline).
               </p>
 
               <input
@@ -373,26 +440,26 @@ export const FamilyPlayersPage: React.FC = () => {
               <input
                 ref={galleryInputRef}
                 type="file"
-                accept="image/*"
+                accept={MEDIA_ACCEPT}
                 onChange={(e) => handleFilePicked(e, 'normal')}
                 className="hidden"
               />
               <input
                 ref={celebrateInputRef}
                 type="file"
-                accept="image/*"
+                accept={MEDIA_ACCEPT}
                 onChange={(e) => handleFilePicked(e, 'celebrate')}
                 className="hidden"
               />
               <input
                 ref={cryInputRef}
                 type="file"
-                accept="image/*"
+                accept={MEDIA_ACCEPT}
                 onChange={(e) => handleFilePicked(e, 'cry')}
                 className="hidden"
               />
 
-              {/* Main Normal/Smiling Photo */}
+              {/* Main Normal/Smiling Photo or Video */}
               <div className="flex flex-col sm:flex-row justify-center gap-2.5">
                 <button
                   type="button"
@@ -405,23 +472,34 @@ export const FamilyPlayersPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => galleryInputRef.current?.click()}
+                  disabled={uploadingSlot === 'normal'}
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-5 py-3 text-sm font-bold text-white hover:bg-white/15 active:scale-95 transition"
                 >
                   <ImageIcon className="w-4 h-4" />
-                  {photoDataUrl ? 'Trocar Normal 😊' : 'Enviar Avatar Normal 😊'}
+                  {uploadingSlot === 'normal'
+                    ? 'Salvando...'
+                    : hasNormal
+                    ? 'Trocar Normal 😊 (Img/Vídeo)'
+                    : 'Avatar Normal 😊 (Img/Vídeo)'}
                 </button>
+                {hasNormal && (
+                  <button
+                    type="button"
+                    onClick={() => clearSlot('normal')}
+                    aria-label="Remover avatar normal"
+                    className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-slate-400 hover:text-rose-300"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
 
-              {/* Optional Custom Celebrate & Cry Avatars */}
+              {/* Optional Custom Celebrate & Cry Avatars (Images or Videos) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-white/10">
                 <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    {celebratePhotoDataUrl ? (
-                      <img
-                        src={celebratePhotoDataUrl}
-                        alt="Comemorando"
-                        className="w-10 h-10 rounded-full object-cover border border-amber-300 shrink-0"
-                      />
+                    {hasCelebrate ? (
+                      <PlayerAvatar player={draftPlayer} mood="celebrate" size="sm" variant="circle" />
                     ) : (
                       <span className="text-2xl shrink-0">👑</span>
                     )}
@@ -430,7 +508,13 @@ export const FamilyPlayersPage: React.FC = () => {
                         Avatar Comemorando
                       </p>
                       <p className="text-[10px] text-slate-400">
-                        {celebratePhotoDataUrl ? '✓ Enviado!' : 'Opcional (JPG/PNG/GIF)'}
+                        {uploadingSlot === 'celebrate'
+                          ? 'Salvando...'
+                          : hasCelebrate
+                          ? isVideoMime(celebrateMime)
+                            ? '✓ Vídeo salvo!'
+                            : '✓ Imagem salva!'
+                          : 'MP4, WebM, GIF, PNG, JPG'}
                       </p>
                     </div>
                   </div>
@@ -440,12 +524,12 @@ export const FamilyPlayersPage: React.FC = () => {
                       onClick={() => celebrateInputRef.current?.click()}
                       className="rounded-xl bg-amber-400 px-3 py-1.5 text-[11px] font-black text-slate-950 hover:bg-amber-300"
                     >
-                      {celebratePhotoDataUrl ? 'Trocar' : 'Enviar'}
+                      {hasCelebrate ? 'Trocar' : 'Enviar'}
                     </button>
-                    {celebratePhotoDataUrl && (
+                    {hasCelebrate && (
                       <button
                         type="button"
-                        onClick={() => setCelebratePhotoDataUrl(undefined)}
+                        onClick={() => clearSlot('celebrate')}
                         aria-label="Remover avatar comemorando"
                         className="p-1.5 text-slate-400 hover:text-rose-300"
                       >
@@ -457,12 +541,8 @@ export const FamilyPlayersPage: React.FC = () => {
 
                 <div className="flex items-center justify-between gap-2 rounded-2xl border border-sky-400/30 bg-sky-500/10 p-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    {cryPhotoDataUrl ? (
-                      <img
-                        src={cryPhotoDataUrl}
-                        alt="Chorando"
-                        className="w-10 h-10 rounded-full object-cover border border-sky-300 shrink-0"
-                      />
+                    {hasCry ? (
+                      <PlayerAvatar player={draftPlayer} mood="cry" size="sm" variant="circle" />
                     ) : (
                       <span className="text-2xl shrink-0">😭</span>
                     )}
@@ -471,7 +551,13 @@ export const FamilyPlayersPage: React.FC = () => {
                         Avatar Chorando
                       </p>
                       <p className="text-[10px] text-slate-400">
-                        {cryPhotoDataUrl ? '✓ Enviado!' : 'Opcional (JPG/PNG/GIF)'}
+                        {uploadingSlot === 'cry'
+                          ? 'Salvando...'
+                          : hasCry
+                          ? isVideoMime(cryMime)
+                            ? '✓ Vídeo salvo!'
+                            : '✓ Imagem salva!'
+                          : 'MP4, WebM, GIF, PNG, JPG'}
                       </p>
                     </div>
                   </div>
@@ -481,12 +567,12 @@ export const FamilyPlayersPage: React.FC = () => {
                       onClick={() => cryInputRef.current?.click()}
                       className="rounded-xl bg-sky-400 px-3 py-1.5 text-[11px] font-black text-slate-950 hover:bg-sky-300"
                     >
-                      {cryPhotoDataUrl ? 'Trocar' : 'Enviar'}
+                      {hasCry ? 'Trocar' : 'Enviar'}
                     </button>
-                    {cryPhotoDataUrl && (
+                    {hasCry && (
                       <button
                         type="button"
-                        onClick={() => setCryPhotoDataUrl(undefined)}
+                        onClick={() => clearSlot('cry')}
                         aria-label="Remover avatar chorando"
                         className="p-1.5 text-slate-400 hover:text-rose-300"
                       >
@@ -604,7 +690,7 @@ export const FamilyPlayersPage: React.FC = () => {
         <button
           type="button"
           onClick={savePlayer}
-          disabled={!name.trim()}
+          disabled={!name.trim() || uploadingSlot !== null}
           className="w-full inline-flex items-center justify-center gap-2 rounded-3xl bg-gradient-to-r from-emerald-400 via-teal-400 to-amber-300 py-4.5 px-6 text-lg font-black text-slate-950 shadow-xl hover:brightness-105 active:scale-95 disabled:opacity-40 transition"
         >
           {editingId ? <Check className="w-6 h-6 stroke-[3]" /> : <Plus className="w-6 h-6 stroke-[3]" />}
@@ -624,44 +710,54 @@ export const FamilyPlayersPage: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {players.map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center justify-between gap-3 rounded-3xl border border-white/10 bg-slate-900/85 p-3.5"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <PlayerAvatar player={p} size="md" mood="normal" />
-                  <div className="min-w-0">
-                    <p className="font-black text-white text-base truncate">{p.name}</p>
-                    {p.nickname && (
-                      <p className="text-xs text-amber-300/90 font-semibold truncate">
-                        “{p.nickname}”
-                      </p>
-                    )}
-                    <span className="inline-block mt-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      {p.avatarType === 'photo' ? '📸 Foto' : '🎨 Bonequinho'}
-                    </span>
+            {players.map((p) => {
+              const hasVideo =
+                isVideoMime(p.photoMime) ||
+                isVideoMime(p.celebrateMime) ||
+                isVideoMime(p.cryMime);
+              return (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between gap-3 rounded-3xl border border-white/10 bg-slate-900/85 p-3.5"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <PlayerAvatar player={p} size="md" mood="normal" variant="circle" />
+                    <div className="min-w-0">
+                      <p className="font-black text-white text-base truncate">{p.name}</p>
+                      {p.nickname && (
+                        <p className="text-xs text-amber-300/90 font-semibold truncate">
+                          “{p.nickname}”
+                        </p>
+                      )}
+                      <span className="inline-block mt-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        {p.avatarType === 'photo'
+                          ? hasVideo
+                            ? '🎬 Vídeo / Avatar'
+                            : '📸 Foto / Avatar'
+                          : '🎨 Bonequinho'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => startEditing(p)}
+                      aria-label={`Editar ${p.name}`}
+                      className="p-2.5 rounded-xl bg-white/5 text-slate-300 hover:bg-amber-400/20 hover:text-amber-200 transition"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => deletePlayer(p)}
+                      aria-label={`Excluir ${p.name}`}
+                      className="p-2.5 rounded-xl bg-white/5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={() => startEditing(p)}
-                    aria-label={`Editar ${p.name}`}
-                    className="p-2.5 rounded-xl bg-white/5 text-slate-300 hover:bg-amber-400/20 hover:text-amber-200 transition"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => deletePlayer(p.id)}
-                    aria-label={`Excluir ${p.name}`}
-                    className="p-2.5 rounded-xl bg-white/5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 transition"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

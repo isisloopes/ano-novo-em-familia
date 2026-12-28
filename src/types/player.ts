@@ -16,9 +16,17 @@ export interface FamilyPlayer {
   nickname?: string;
   gender: PlayerGender;
   avatarType: 'photo' | 'cartoon';
-  photoDataUrl?: string;          // Normal / Sorrindo (260x260 JPEG ou GIF)
-  celebratePhotoDataUrl?: string; // Comemorando (opcional — se vazio, anima a foto normal!)
-  cryPhotoDataUrl?: string;       // Chorando (opcional — se vazio, anima a foto normal!)
+  // IndexedDB media IDs + mimeTypes (supports photos, GIFs, MP4 & WebM videos!)
+  photoMediaId?: string;
+  photoMime?: string;
+  celebrateMediaId?: string;
+  celebrateMime?: string;
+  cryMediaId?: string;
+  cryMime?: string;
+  // Legacy localStorage data URLs kept for backwards compatibility
+  photoDataUrl?: string;
+  celebratePhotoDataUrl?: string;
+  cryPhotoDataUrl?: string;
   cartoon: CartoonConfig;
 }
 
@@ -91,4 +99,16 @@ export function loadFamilyPlayers(): FamilyPlayer[] {
   } catch {
     return [];
   }
+}
+
+export function hasAnyPlayerMedia(p?: FamilyPlayer | null): boolean {
+  if (!p) return false;
+  return Boolean(
+    p.photoMediaId ||
+      p.celebrateMediaId ||
+      p.cryMediaId ||
+      p.photoDataUrl ||
+      p.celebratePhotoDataUrl ||
+      p.cryPhotoDataUrl
+  );
 }
