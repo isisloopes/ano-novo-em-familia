@@ -23,6 +23,7 @@ import {
   Disc3,
   Swords,
   Crown,
+  Home,
 } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { sound } from '../utils/sound';
@@ -66,12 +67,27 @@ interface BingoState {
   cinquinasWon: number;
   fullCardWon: boolean;
   players: string[];
+  playerAvatars: Record<string, string>;
   winners: WinnerRecord[];
   falseAlarms: FalseAlarmRecord[];
 }
 
 interface BingoGameProps {
   onOpenRoleta?: () => void;
+  onBackToMenu?: () => void;
+}
+
+const AVATAR_OPTIONS = [
+  '🥳', '👸', '🤴', '🤠', '🦸', '🧙', '💃', '🕺', '🕶️', '👑',
+  '🦊', '🐱', '🐶', '🐼', '🦁', '🐸', '🦄', '🐻', '🤖', '👽',
+];
+
+function getDefaultAvatarForName(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) % AVATAR_OPTIONS.length;
+  }
+  return AVATAR_OPTIONS[Math.abs(hash) % AVATAR_OPTIONS.length];
 }
 
 const DEFAULT_BINGO_STATE: BingoState = {
@@ -86,6 +102,7 @@ const DEFAULT_BINGO_STATE: BingoState = {
   cinquinasWon: 0,
   fullCardWon: false,
   players: [],
+  playerAvatars: {},
   winners: [],
   falseAlarms: [],
 };
@@ -236,13 +253,14 @@ function speakBall(
   }
 }
 
-export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
+export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta, onBackToMenu }) => {
   const [rawState, setState] = useLocalStorage<BingoState>('anf_bingo_state', DEFAULT_BINGO_STATE);
   const state: BingoState = {
     ...DEFAULT_BINGO_STATE,
     ...rawState,
     cinquinaRules: rawState.cinquinaRules ?? DEFAULT_BINGO_STATE.cinquinaRules,
     players: rawState.players ?? [],
+    playerAvatars: rawState.playerAvatars ?? {},
     winners: rawState.winners ?? [],
     falseAlarms: rawState.falseAlarms ?? [],
   };
@@ -254,6 +272,8 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
   const [tvMode, setTvMode] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [animKey, setAnimKey] = useState(0);
+  const [showFinale, setShowFinale] = useState(false);
+  const [editingAvatarPlayer, setEditingAvatarPlayer] = useState<string | null>(null);
 
   // Auto-draw state
   const [autoRunning, setAutoRunning] = useState(false);
@@ -300,9 +320,22 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
     cinquinasWon,
     fullCardWon,
     players,
+    playerAvatars,
     winners,
     falseAlarms,
   } = state;
+
+  const getAvatar = (name: string) => playerAvatars[name] || getDefaultAvatarForName(name);
+
+  const setPlayerAvatar = (name: string, emoji: string) => {
+    sound.click();
+    setState((prev) => ({
+      ...DEFAULT_BINGO_STATE,
+      ...prev,
+      playerAvatars: { ...(prev.playerAvatars ?? {}), [name]: emoji },
+    }));
+    setEditingAvatarPlayer(null);
+  };
 
   const lastBall = drawn.length > 0 ? drawn[drawn.length - 1] : null;
   const lastFive = drawn.slice(-6, -1).reverse();
@@ -464,6 +497,7 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
       falseAlarms: [],
     }));
     setAutoCountdown(autoInterval);
+    setShowFinale(false);
     setConfirmReset(false);
   };
 
@@ -708,6 +742,13 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
           winners: [...base.winners, record],
         };
       });
+
+      // If Full Card was just won, launch the festive Finale Show!
+      if (!isSeekingCinquina) {
+        setShowFinale(true);
+        window.setTimeout(() => fireConfetti('big'), 550);
+        window.setTimeout(() => fireConfetti('big'), 1200);
+      }
     } else {
       sound.skip();
       const record: FalseAlarmRecord = {
@@ -1510,11 +1551,172 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
       </div>
     );
 
+  // Festive End-of-Round Celebration & Crying False-Alarm Stage (works in Normal & TV mode!)
+  const renderFinaleOverlay = () => {
+    if (!showFinale) return null;
+    const fullCardWinner = winners.find((w) => w.stageLabel === 'Cartela Cheia') ?? winners[winners.length - 1];
+    const cinquinaWinners = winners.filter((w) => w.stageLabel !== 'Cartela Cheia');
+    const uniqueCryers = Array.from(
+      new Map(falseAlarms.map((f) => [f.playerName, f])).values()
+    );
+
+    return (
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#060A14]/95 p-4 backdrop-blur-lg overflow-y-auto">
+        <div className="w-full max-w-2xl rounded-[2rem] border-2 border-amber-400/60 bg-gradient-to-b from-[#161D36] via-[#0F172A] to-[#1E1433] p-6 sm:p-8 text-center space-y-6 shadow-2xl shadow-amber-500/20 my-auto animate-pop-in">
+          {/* Header */}
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/50 bg-amber-400/20 px-4 py-1 text-xs font-black uppercase tracking-widest text-amber-200">
+              🎆 FIM DA RODADA DE BINGO! 🥂
+            </span>
+            <h2 className="text-3xl sm:text-5xl font-black text-gold-gradient leading-tight">
+              PARABÉNS AOS CAMPEÕES!
+            </h2>
+          </div>
+
+          {/* Grand Champion Stage (Cartela Cheia) */}
+          {fullCardWinner && (
+            <div className="relative overflow-hidden rounded-3xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-500/25 via-yellow-500/15 to-emerald-500/15 p-5 sm:p-6 space-y-3">
+              <div className="flex flex-col items-center">
+                <div className="relative inline-flex flex-col items-center animate-celebrate">
+                  <span className="text-3xl sm:text-4xl -mb-2 drop-shadow">👑</span>
+                  <div className="flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full border-4 border-amber-300 bg-slate-900/90 text-6xl sm:text-7xl shadow-xl shadow-amber-500/30">
+                    {getAvatar(fullCardWinner.playerName)}
+                  </div>
+                  <span className="absolute -left-7 top-6 text-2xl">🎉</span>
+                  <span className="absolute -right-7 top-6 text-2xl">✨</span>
+                </div>
+                <p className="mt-3 text-xs font-extrabold uppercase tracking-widest text-amber-300">
+                  🏆 Grande Campeão — {fullCardWinner.stageLabel}
+                </p>
+                <p className="text-2xl sm:text-4xl font-black text-white">
+                  {fullCardWinner.playerName}
+                </p>
+                {fullCardWinner.tiebreakerBall && (
+                  <span className="mt-1 rounded-full bg-amber-400/25 px-3 py-0.5 text-xs font-bold text-amber-200">
+                    ⚔️ Venceu no desempate com a pedra {fullCardWinner.tiebreakerBall}!
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Cinquina Winners */}
+          {cinquinaWinners.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                🏅 Vencedores das Cinquinas
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
+                {cinquinaWinners.map((w) => (
+                  <div
+                    key={w.id}
+                    className="flex items-center gap-2.5 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5"
+                  >
+                    <span className="text-3xl animate-celebrate">{getAvatar(w.playerName)}</span>
+                    <div className="text-left">
+                      <p className="text-sm font-black text-white">{w.playerName}</p>
+                      <p className="text-[11px] font-bold text-emerald-200">
+                        {w.stageLabel} ({PATTERN_LABELS[w.pattern]})
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Crying False-Alarm Corner */}
+          {uniqueCryers.length > 0 && (
+            <div className="rounded-3xl border border-rose-400/45 bg-rose-950/40 p-4 sm:p-5 space-y-3">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-rose-300">
+                😭 Cantinho do Alarme Falso — HORA DA PRENDA! 🎡
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
+                {uniqueCryers.map((f) => (
+                  <div
+                    key={f.id}
+                    className="flex items-center gap-2.5 rounded-2xl border border-rose-400/40 bg-slate-950/80 px-4 py-2.5"
+                  >
+                    <div className="relative animate-cry-shake">
+                      <span className="text-3xl">{getAvatar(f.playerName)}</span>
+                      <span className="absolute -bottom-1 -right-2 text-base">😭</span>
+                    </div>
+                    <div className="text-left">
+                      <p className="text-sm font-black text-rose-100">{f.playerName}</p>
+                      <p className="text-[11px] font-semibold text-rose-300">
+                        Alarme falso ({PATTERN_LABELS[f.pattern]}) 💧
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {onOpenRoleta && (
+                <button
+                  onClick={() => {
+                    sound.click();
+                    setShowFinale(false);
+                    setTvMode(false);
+                    onOpenRoleta();
+                  }}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-pink-400 via-rose-400 to-amber-300 px-6 py-3 text-sm font-black text-slate-950 shadow-lg hover:brightness-105 active:scale-95 transition"
+                >
+                  <Disc3 className="w-5 h-5" />
+                  GIRAR ROLETA DE PRENDAS AGORA! 🎡
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+            <button
+              onClick={() => {
+                fireConfetti('big');
+                sound.fanfare();
+              }}
+              className="rounded-2xl border border-amber-400/40 bg-amber-400/15 px-4 py-3.5 text-sm font-black text-amber-200 hover:bg-amber-400/25 active:scale-95 transition"
+            >
+              🎆 Mais Fogos!
+            </button>
+            <button
+              onClick={() => resetGame(mode)}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 py-3.5 px-5 text-base font-black text-slate-950 shadow-lg hover:brightness-105 active:scale-95 transition"
+            >
+              <RotateCcw className="w-5 h-5" />
+              Iniciar Nova Rodada
+            </button>
+            {onBackToMenu && (
+              <button
+                onClick={() => {
+                  sound.click();
+                  setShowFinale(false);
+                  setTvMode(false);
+                  onBackToMenu();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 px-4 py-3.5 text-sm font-bold text-slate-200 hover:bg-white/10"
+              >
+                <Home className="w-4 h-4" />
+                Menu
+              </button>
+            )}
+          </div>
+
+          <button
+            onClick={() => setShowFinale(false)}
+            className="text-xs font-bold text-slate-400 hover:text-white underline"
+          >
+            Fechar comemoração e ver cartela final
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   // TV / Fullscreen mode
   if (tvMode) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col bg-[#070B14] text-white p-4 sm:p-7 overflow-y-auto">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-3">
             <span className="text-3xl">🎱</span>
             <div>
@@ -1535,6 +1737,18 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
           </div>
 
           <div className="flex items-center gap-2">
+            {fullCardWon && (
+              <button
+                onClick={() => {
+                  sound.fanfare();
+                  fireConfetti('big');
+                  setShowFinale(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 px-4 py-3 text-sm font-black text-slate-950 shadow hover:brightness-105"
+              >
+                👑 Pódio Final
+              </button>
+            )}
             <button
               onClick={openCheckModal}
               disabled={drawn.length < 4}
@@ -1555,6 +1769,43 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
             </button>
           </div>
         </div>
+
+        {/* TV Mode Winners & False Alarms Strip */}
+        {(winners.length > 0 || pendingPenalties.length > 0) && (
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            {winners.map((w) => (
+              <div
+                key={w.id}
+                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/45 bg-emerald-500/20 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-100"
+              >
+                <span className="text-xl">{getAvatar(w.playerName)}</span>
+                <span>
+                  🏆 <strong>{w.stageLabel}</strong> ({PATTERN_LABELS[w.pattern]}):{' '}
+                  <strong className="text-white">{w.playerName}</strong>
+                  {w.tiebreakerBall ? ` • Pedra ${w.tiebreakerBall}` : ''}
+                </span>
+              </div>
+            ))}
+            {pendingPenalties.map((f) => (
+              <button
+                key={f.id}
+                onClick={() => {
+                  sound.click();
+                  if (onOpenRoleta) {
+                    setTvMode(false);
+                    onOpenRoleta();
+                  }
+                }}
+                className="inline-flex items-center gap-2 rounded-2xl border border-rose-400/55 bg-rose-500/20 px-3.5 py-2 text-xs sm:text-sm font-bold text-rose-100 hover:bg-rose-500/35 transition"
+              >
+                <span className="text-xl animate-cry-shake">{getAvatar(f.playerName)}</span>
+                <span>
+                  😭 Alarme falso: <strong>{f.playerName}</strong> — Ir p/ Roleta 🎡
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-5 flex flex-col items-center gap-4">
@@ -1680,6 +1931,7 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
         </div>
 
         {renderCheckModal()}
+        {renderFinaleOverlay()}
       </div>
     );
   }
@@ -1908,36 +2160,70 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
                   const pWins = winners.filter((w) => w.playerName === p).length;
                   const pFails = falseAlarms.filter((f) => f.playerName === p && !f.paid).length;
                   return (
-                    <div
-                      key={p}
-                      className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/65 px-4 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-extrabold text-white truncate">{p}</p>
-                        <div className="flex flex-wrap gap-1.5 mt-1">
-                          {pWins > 0 && (
-                            <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-300">
-                              🏆 {pWins} Bingo{pWins > 1 ? 's' : ''}
-                            </span>
-                          )}
-                          {pFails > 0 && (
-                            <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-black text-rose-300">
-                              🎡 {pFails} Prenda{pFails > 1 ? 's' : ''}
-                            </span>
-                          )}
-                          {pWins === 0 && pFails === 0 && (
-                            <span className="text-[11px] text-slate-500">Na disputa</span>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => removePlayer(p)}
-                        aria-label={`Remover ${p}`}
-                        className="p-2 rounded-xl text-slate-500 hover:bg-rose-500/15 hover:text-rose-300"
+                      <div
+                        key={p}
+                        className="rounded-2xl border border-white/10 bg-slate-950/65 px-4 py-3 space-y-2.5"
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.click();
+                                setEditingAvatarPlayer(editingAvatarPlayer === p ? null : p);
+                              }}
+                              title="Toque para trocar o avatar"
+                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-400/35 bg-amber-400/10 text-2xl hover:bg-amber-400/25 active:scale-95 transition"
+                            >
+                              {getAvatar(p)}
+                            </button>
+                            <div className="min-w-0">
+                              <p className="font-extrabold text-white truncate">{p}</p>
+                              <div className="flex flex-wrap gap-1.5 mt-0.5">
+                                {pWins > 0 && (
+                                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-300">
+                                    🏆 {pWins} Bingo{pWins > 1 ? 's' : ''}
+                                  </span>
+                                )}
+                                {pFails > 0 && (
+                                  <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-black text-rose-300">
+                                    😭 {pFails} Prenda{pFails > 1 ? 's' : ''}
+                                  </span>
+                                )}
+                                {pWins === 0 && pFails === 0 && (
+                                  <span className="text-[11px] text-slate-500">
+                                    Toque no avatar para trocar
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => removePlayer(p)}
+                            aria-label={`Remover ${p}`}
+                            className="p-2 rounded-xl text-slate-500 hover:bg-rose-500/15 hover:text-rose-300"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {editingAvatarPlayer === p && (
+                          <div className="grid grid-cols-10 gap-1 pt-2 border-t border-white/10 animate-pop-in">
+                            {AVATAR_OPTIONS.map((emoji) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => setPlayerAvatar(p, emoji)}
+                                className={`flex h-8 w-8 items-center justify-center rounded-lg text-lg transition hover:bg-white/15 ${
+                                  getAvatar(p) === emoji ? 'bg-amber-400/30 ring-1 ring-amber-300' : ''
+                                }`}
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                   );
                 })}
               </div>
@@ -2214,9 +2500,9 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
                   key={w.id}
                   className="inline-flex items-center gap-1.5 rounded-2xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-200"
                 >
-                  <Trophy className="w-3.5 h-3.5 text-amber-300" />
+                  <span className="text-base">{getAvatar(w.playerName)}</span>
                   <span>
-                    <strong>{w.stageLabel}</strong> ({PATTERN_LABELS[w.pattern]}): {w.playerName}
+                    🏆 <strong>{w.stageLabel}</strong> ({PATTERN_LABELS[w.pattern]}): {w.playerName}
                     {w.tiebreakerBall ? ` • Pedra ${w.tiebreakerBall}` : ''}
                   </span>
                 </div>
@@ -2230,12 +2516,24 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
                   }}
                   className="inline-flex items-center gap-1.5 rounded-2xl border border-rose-400/45 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/25 transition"
                 >
-                  <Flame className="w-3.5 h-3.5 text-rose-400" />
+                  <span className="text-base">{getAvatar(f.playerName)}</span>
                   <span>
-                    🎡 Prenda: <strong>{f.playerName}</strong> ({PATTERN_LABELS[f.pattern]})
+                    😭 Prenda: <strong>{f.playerName}</strong> ({PATTERN_LABELS[f.pattern]}) 🎡
                   </span>
                 </button>
               ))}
+              {fullCardWon && (
+                <button
+                  onClick={() => {
+                    sound.fanfare();
+                    fireConfetti('big');
+                    setShowFinale(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-amber-400 px-3 py-1.5 text-xs font-black text-slate-950 shadow hover:bg-amber-300"
+                >
+                  👑 Ver Pódio Final
+                </button>
+              )}
             </div>
           )}
 
@@ -2426,6 +2724,9 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
 
       {/* Bingo Verification Modal */}
       {renderCheckModal()}
+
+      {/* Festive Finale Celebration Overlay */}
+      {renderFinaleOverlay()}
 
       {/* Confirmation Modal */}
       {confirmReset && (

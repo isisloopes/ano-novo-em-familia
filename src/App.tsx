@@ -36,7 +36,12 @@ export function App() {
   const renderGame = () => {
     switch (activeGame) {
       case 'bingo':
-        return <BingoGame onOpenRoleta={() => setActiveGame('roleta')} />;
+        return (
+          <BingoGame
+            onOpenRoleta={() => setActiveGame('roleta')}
+            onBackToMenu={() => setActiveGame('hub')}
+          />
+        );
       case 'mimica':
         return <MimicaGame />;
       case 'amigo-secreto':
