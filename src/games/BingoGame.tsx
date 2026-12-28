@@ -35,6 +35,7 @@ type CinquinaRule = 'horizontal' | 'vertical' | 'diagonal' | 'four-corners';
 type CinquinaQuota = 0 | 1 | 2;
 type BingoTab = 'intro' | 'players' | 'caller';
 type CheckViewMode = 'input' | 'tap-grid' | 'by-column' | 'not-drawn';
+type VoiceGender = 'male' | 'female' | 'auto';
 
 interface WinnerRecord {
   id: string;
@@ -57,6 +58,8 @@ interface BingoState {
   mode: BingoMode;
   drawn: number[];
   voiceEnabled: boolean;
+  voiceGender: VoiceGender;
+  voiceURI: string; // '' = auto-pick based on voiceGender
   autoInterval: AutoInterval;
   cinquinaQuota: CinquinaQuota;
   cinquinaRules: CinquinaRule[];
@@ -75,6 +78,8 @@ const DEFAULT_BINGO_STATE: BingoState = {
   mode: 75,
   drawn: [],
   voiceEnabled: true,
+  voiceGender: 'male',
+  voiceURI: '',
   autoInterval: 7,
   cinquinaQuota: 1,
   cinquinaRules: ['horizontal', 'vertical', 'diagonal', 'four-corners'],
@@ -112,7 +117,96 @@ function getLetterForNumber(num: number, mode: BingoMode): string | null {
   return 'O';
 }
 
-function speakBall(num: number, mode: BingoMode) {
+const MALE_VOICE_HINTS = [
+  'daniel',
+  'antonio',
+  'antônio',
+  'felipe',
+  'fabio',
+  'fábio',
+  'julio',
+  'júlio',
+  'nicolau',
+  'humberto',
+  'donato',
+  'ricardo',
+  'thiago',
+  'male',
+  'homem',
+  'masculin',
+  'pt-br-x-pte',
+  'pt-br-x-ptd',
+  'pt-br-x-afb',
+  'pt-br-x-ptc',
+];
+
+const FEMALE_VOICE_HINTS = [
+  'francisca',
+  'maria',
+  'luciana',
+  'thalita',
+  'yara',
+  'vitoria',
+  'vitória',
+  'camila',
+  'brenda',
+  'elza',
+  'giovanna',
+  'leila',
+  'leticia',
+  'manuela',
+  'female',
+  'mulher',
+  'feminin',
+  'pt-br-x-afs',
+  'pt-br-x-ptf',
+];
+
+function getPortugueseVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  const all = window.speechSynthesis.getVoices();
+  const ptBR = all.filter((v) => v.lang.toLowerCase().startsWith('pt-br'));
+  if (ptBR.length > 0) return ptBR;
+  return all.filter((v) => v.lang.toLowerCase().startsWith('pt'));
+}
+
+function pickVoice(gender: VoiceGender, preferredURI: string): {
+  voice: SpeechSynthesisVoice | null;
+  matchedGender: boolean;
+} {
+  const voices = getPortugueseVoices();
+  if (voices.length === 0) return { voice: null, matchedGender: false };
+
+  if (preferredURI) {
+    const exact = voices.find((v) => v.voiceURI === preferredURI);
+    if (exact) return { voice: exact, matchedGender: true };
+  }
+
+  if (gender === 'auto') {
+    return { voice: voices[0], matchedGender: true };
+  }
+
+  const hints = gender === 'male' ? MALE_VOICE_HINTS : FEMALE_VOICE_HINTS;
+  const found = voices.find((v) => {
+    const haystack = `${v.name} ${v.voiceURI}`.toLowerCase();
+    return hints.some((h) => haystack.includes(h));
+  });
+
+  if (found) return { voice: found, matchedGender: true };
+
+  // Fallback: pick a distinct voice index if multiple exist
+  if (voices.length > 1) {
+    return { voice: gender === 'male' ? voices[1] : voices[0], matchedGender: false };
+  }
+  return { voice: voices[0], matchedGender: false };
+}
+
+function speakBall(
+  num: number,
+  mode: BingoMode,
+  gender: VoiceGender = 'male',
+  preferredURI: string = ''
+) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     window.speechSynthesis.cancel();
@@ -120,8 +214,22 @@ function speakBall(num: number, mode: BingoMode) {
     const text = letter ? `${BINGO_LETTERS[letter].speech}, ${num}!` : `Número ${num}!`;
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'pt-BR';
-    utter.rate = 0.95;
-    utter.pitch = 1.05;
+    utter.rate = 1.0;
+
+    const { voice, matchedGender } = pickVoice(gender, preferredURI);
+    if (voice) {
+      utter.voice = voice;
+    }
+
+    // Keep natural pitch (1.0) when an actual voice matches; gently shift only if device has 1 voice
+    if (!matchedGender && gender === 'male') {
+      utter.pitch = 0.85;
+    } else if (!matchedGender && gender === 'female') {
+      utter.pitch = 1.12;
+    } else {
+      utter.pitch = 1.0;
+    }
+
     window.speechSynthesis.speak(utter);
   } catch {
     // ignore speech errors
@@ -151,6 +259,20 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
   const [autoRunning, setAutoRunning] = useState(false);
   const [autoCountdown, setAutoCountdown] = useState<number>(state.autoInterval);
 
+  // Voice selector state
+  const [showVoicePanel, setShowVoicePanel] = useState(false);
+  const [ptVoices, setPtVoices] = useState<SpeechSynthesisVoice[]>(() => getPortugueseVoices());
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const loadVoices = () => setPtVoices(getPortugueseVoices());
+    loadVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+    };
+  }, []);
+
   // Players input state
   const [newPlayerInput, setNewPlayerInput] = useState('');
 
@@ -170,6 +292,8 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
     mode,
     drawn,
     voiceEnabled,
+    voiceGender,
+    voiceURI,
     autoInterval,
     cinquinaQuota,
     cinquinaRules,
@@ -219,13 +343,13 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
     setAutoCountdown(autoInterval);
     sound.bingoBall();
     if (voiceEnabled) {
-      speakBall(next, mode);
+      speakBall(next, mode, voiceGender, voiceURI);
     }
     if (nextDrawn.length === mode) {
       setAutoRunning(false);
       fireConfetti('big');
     }
-  }, [drawn, mode, setState, voiceEnabled, autoInterval]);
+  }, [drawn, mode, setState, voiceEnabled, voiceGender, voiceURI, autoInterval]);
 
   // Auto-draw countdown tick
   useEffect(() => {
@@ -509,7 +633,7 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
     setTiebreakerDraws(nextDraws);
     sound.bingoBall();
     if (voiceEnabled) {
-      speakBall(picked, mode);
+      speakBall(picked, mode, voiceGender, voiceURI);
     }
 
     // If everyone has drawn, celebrate the highest ball!
@@ -1884,13 +2008,9 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
               <button
                 onClick={() => {
                   sound.click();
-                  setState((prev) => ({
-                    ...DEFAULT_BINGO_STATE,
-                    ...prev,
-                    voiceEnabled: !prev.voiceEnabled,
-                  }));
+                  setShowVoicePanel((s) => !s);
                 }}
-                aria-label={voiceEnabled ? 'Desativar leitura por voz' : 'Ativar leitura por voz'}
+                aria-label="Configurar voz do chamador"
                 className={`inline-flex items-center gap-1.5 rounded-2xl border px-3 py-2 text-xs sm:text-sm font-bold transition ${
                   voiceEnabled
                     ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
@@ -1898,7 +2018,15 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
                 }`}
               >
                 {voiceEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                <span className="hidden sm:inline">Voz PT-BR</span>
+                <span>
+                  {!voiceEnabled
+                    ? 'Voz Off'
+                    : voiceGender === 'male'
+                    ? '👨 Voz'
+                    : voiceGender === 'female'
+                    ? '👩 Voz'
+                    : '🎙️ Voz'}
+                </span>
               </button>
 
               <button
@@ -1913,6 +2041,107 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
               </button>
             </div>
           </div>
+
+          {/* Voice Settings Panel */}
+          {showVoicePanel && (
+            <div className="rounded-3xl border border-emerald-400/30 bg-slate-900/95 p-4 space-y-3 animate-pop-in">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                  🎙️ Voz do Chamador (PT-BR)
+                </span>
+                <button
+                  onClick={() => {
+                    sound.click();
+                    setState((prev) => ({
+                      ...DEFAULT_BINGO_STATE,
+                      ...prev,
+                      voiceEnabled: !prev.voiceEnabled,
+                    }));
+                  }}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-black transition ${
+                    voiceEnabled
+                      ? 'bg-emerald-400 text-slate-950'
+                      : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {voiceEnabled ? 'Ligada' : 'Desligada'}
+                </button>
+              </div>
+
+              {voiceEnabled && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: 'male', label: '👨 Homem' },
+                        { id: 'female', label: '👩 Mulher' },
+                        { id: 'auto', label: '🎙️ Padrão' },
+                      ] as { id: VoiceGender; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          sound.click();
+                          setState((prev) => ({
+                            ...DEFAULT_BINGO_STATE,
+                            ...prev,
+                            voiceGender: opt.id,
+                            voiceURI: '',
+                          }));
+                          speakBall(12, mode, opt.id, '');
+                        }}
+                        className={`rounded-2xl border py-2.5 px-2 text-xs sm:text-sm font-black transition ${
+                          voiceGender === opt.id && !voiceURI
+                            ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                            : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {ptVoices.length > 0 && (
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-bold text-slate-400">
+                        Ou escolha uma voz específica do aparelho ({ptVoices.length} disponíveis):
+                      </label>
+                      <div className="flex gap-2">
+                        <select
+                          value={voiceURI}
+                          onChange={(e) => {
+                            const uri = e.target.value;
+                            setState((prev) => ({
+                              ...DEFAULT_BINGO_STATE,
+                              ...prev,
+                              voiceURI: uri,
+                            }));
+                            speakBall(12, mode, voiceGender, uri);
+                          }}
+                          className="flex-1 rounded-2xl border border-white/15 bg-slate-950 px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                        >
+                          <option value="">Automático ({voiceGender === 'male' ? 'Homem' : voiceGender === 'female' ? 'Mulher' : 'Padrão'})</option>
+                          {ptVoices.map((v) => (
+                            <option key={v.voiceURI} value={v.voiceURI}>
+                              {v.name} ({v.lang})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => speakBall(12, mode, voiceGender, voiceURI)}
+                          className="shrink-0 rounded-2xl bg-amber-400 px-3.5 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300"
+                        >
+                          🔊 Testar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Round Goal Banner (Cinquina / Cartela Cheia) */}
           <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-emerald-500/10 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
