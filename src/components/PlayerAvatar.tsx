@@ -222,6 +222,18 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
 
   const isLarge = size === 'lg' || size === 'xl';
 
+  // Pick mood-specific custom photo if provided, falling back to main photo
+  const hasCustomCelebrate = Boolean(player?.celebratePhotoDataUrl);
+  const hasCustomCry = Boolean(player?.cryPhotoDataUrl);
+  const activePhotoSrc =
+    player?.avatarType === 'photo'
+      ? mood === 'celebrate'
+        ? player.celebratePhotoDataUrl || player.photoDataUrl
+        : mood === 'cry'
+        ? player.cryPhotoDataUrl || player.photoDataUrl
+        : player.photoDataUrl || player.celebratePhotoDataUrl || player.cryPhotoDataUrl
+      : undefined;
+
   return (
     <div className={`relative inline-flex items-center justify-center shrink-0 ${animClass} ${className}`}>
       {/* Crown on celebrate */}
@@ -234,20 +246,20 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
       <div
         className={`relative overflow-hidden rounded-full border-2 bg-slate-900 flex items-center justify-center ${SIZE_CLASSES[size]} ${ringClass}`}
       >
-        {player?.avatarType === 'photo' && player.photoDataUrl ? (
+        {activePhotoSrc ? (
           <>
             <img
-              src={player.photoDataUrl}
-              alt={player.name}
+              src={activePhotoSrc}
+              alt={player?.name ?? 'Avatar'}
               className={`w-full h-full object-cover transition ${
-                mood === 'cry'
+                mood === 'cry' && !hasCustomCry
                   ? 'saturate-50 brightness-90 contrast-110'
-                  : mood === 'celebrate'
+                  : mood === 'celebrate' && !hasCustomCelebrate
                   ? 'brightness-105 saturate-115'
                   : ''
               }`}
             />
-            {mood === 'cry' && (
+            {mood === 'cry' && !hasCustomCry && (
               <div className="absolute inset-0 bg-sky-500/20 pointer-events-none" />
             )}
           </>

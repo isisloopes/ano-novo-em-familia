@@ -16,7 +16,9 @@ export interface FamilyPlayer {
   nickname?: string;
   gender: PlayerGender;
   avatarType: 'photo' | 'cartoon';
-  photoDataUrl?: string; // Compressed 220x220 JPEG data URL
+  photoDataUrl?: string;          // Normal / Sorrindo (260x260 JPEG ou GIF)
+  celebratePhotoDataUrl?: string; // Comemorando (opcional — se vazio, anima a foto normal!)
+  cryPhotoDataUrl?: string;       // Chorando (opcional — se vazio, anima a foto normal!)
   cartoon: CartoonConfig;
 }
 

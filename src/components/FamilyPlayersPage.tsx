@@ -35,14 +35,20 @@ const HAIR_STYLE_LABELS: { id: HairStyle; label: string }[] = [
   { id: 'bald', label: 'Careca' },
 ];
 
-// Compress uploaded/captured photo into a clean 220x220 square JPEG so localStorage stays fast & light
+// Compress uploaded/captured photo into a clean 240x240 square JPEG (or preserve small animated GIFs!)
 function compressPhotoToSquareDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
+      const rawUrl = String(reader.result);
+      // Keep animated GIFs intact if reasonably sized (<= 650 KB)
+      if (file.type === 'image/gif' && file.size <= 650 * 1024) {
+        resolve(rawUrl);
+        return;
+      }
       const img = new Image();
       img.onload = () => {
-        const size = 220;
+        const size = 240;
         const canvas = document.createElement('canvas');
         canvas.width = size;
         canvas.height = size;
@@ -56,10 +62,10 @@ function compressPhotoToSquareDataUrl(file: File): Promise<string> {
         const sx = (img.width - minSide) / 2;
         const sy = (img.height - minSide) / 2;
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-        resolve(canvas.toDataURL('image/jpeg', 0.78));
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
       };
       img.onerror = reject;
-      img.src = String(reader.result);
+      img.src = rawUrl;
     };
     reader.onerror = reject;
     reader.readAsDataURL(file);
@@ -79,11 +85,15 @@ export const FamilyPlayersPage: React.FC = () => {
   const [gender, setGender] = useState<PlayerGender>('F');
   const [avatarType, setAvatarType] = useState<'photo' | 'cartoon'>('cartoon');
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
+  const [celebratePhotoDataUrl, setCelebratePhotoDataUrl] = useState<string | undefined>(undefined);
+  const [cryPhotoDataUrl, setCryPhotoDataUrl] = useState<string | undefined>(undefined);
   const [cartoon, setCartoon] = useState<CartoonConfig>(() => defaultCartoonForGender('F'));
   const [previewMood, setPreviewMood] = useState<AvatarMood>('normal');
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const celebrateInputRef = useRef<HTMLInputElement | null>(null);
+  const cryInputRef = useRef<HTMLInputElement | null>(null);
 
   const resetForm = () => {
     setEditingId(null);
@@ -92,6 +102,8 @@ export const FamilyPlayersPage: React.FC = () => {
     setGender('F');
     setAvatarType('cartoon');
     setPhotoDataUrl(undefined);
+    setCelebratePhotoDataUrl(undefined);
+    setCryPhotoDataUrl(undefined);
     setCartoon(defaultCartoonForGender('F'));
     setPreviewMood('normal');
   };
@@ -104,13 +116,25 @@ export const FamilyPlayersPage: React.FC = () => {
     }
   };
 
-  const handleFilePicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFilePicked = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    slot: 'normal' | 'celebrate' | 'cry' = 'normal'
+  ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     try {
       const dataUrl = await compressPhotoToSquareDataUrl(file);
-      setPhotoDataUrl(dataUrl);
+      if (slot === 'normal') {
+        setPhotoDataUrl(dataUrl);
+        setPreviewMood('normal');
+      } else if (slot === 'celebrate') {
+        setCelebratePhotoDataUrl(dataUrl);
+        setPreviewMood('celebrate');
+      } else {
+        setCryPhotoDataUrl(dataUrl);
+        setPreviewMood('cry');
+      }
       setAvatarType('photo');
       sound.success();
     } catch {
@@ -122,13 +146,16 @@ export const FamilyPlayersPage: React.FC = () => {
     const trimmedName = name.trim();
     if (!trimmedName) return;
 
+    const hasAnyPhoto = Boolean(photoDataUrl || celebratePhotoDataUrl || cryPhotoDataUrl);
     const payload: FamilyPlayer = {
       id: editingId ?? `fp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: trimmedName,
       nickname: nickname.trim() || undefined,
       gender,
-      avatarType: avatarType === 'photo' && photoDataUrl ? 'photo' : 'cartoon',
+      avatarType: avatarType === 'photo' && hasAnyPhoto ? 'photo' : 'cartoon',
       photoDataUrl,
+      celebratePhotoDataUrl,
+      cryPhotoDataUrl,
       cartoon,
     };
 
@@ -151,6 +178,8 @@ export const FamilyPlayersPage: React.FC = () => {
     setGender(p.gender);
     setAvatarType(p.avatarType);
     setPhotoDataUrl(p.photoDataUrl);
+    setCelebratePhotoDataUrl(p.celebratePhotoDataUrl);
+    setCryPhotoDataUrl(p.cryPhotoDataUrl);
     setCartoon(p.cartoon);
     setPreviewMood('normal');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -162,12 +191,15 @@ export const FamilyPlayersPage: React.FC = () => {
     if (editingId === id) resetForm();
   };
 
+  const hasAnyDraftPhoto = Boolean(photoDataUrl || celebratePhotoDataUrl || cryPhotoDataUrl);
   const draftPlayer: FamilyPlayer = {
     id: 'preview',
     name: name || 'Preview',
     gender,
-    avatarType: avatarType === 'photo' && photoDataUrl ? 'photo' : 'cartoon',
+    avatarType: avatarType === 'photo' && hasAnyDraftPhoto ? 'photo' : 'cartoon',
     photoDataUrl,
+    celebratePhotoDataUrl,
+    cryPhotoDataUrl,
     cartoon,
   };
 
@@ -325,9 +357,9 @@ export const FamilyPlayersPage: React.FC = () => {
           </div>
 
           {avatarType === 'photo' ? (
-            <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 space-y-3 text-center">
-              <p className="text-xs text-slate-300">
-                Tire uma selfie agora ou escolha uma foto da galeria — ela fica salva <strong>100% offline</strong> no aparelho e ganha <strong>coroa 👑</strong> quando vencer ou <strong>lágrimas 😭</strong> no alarme falso!
+            <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 space-y-4">
+              <p className="text-xs text-slate-300 text-center">
+                Envie uma foto ou <strong>avatares prontos (JPG, PNG ou GIF animado!)</strong>. Você pode enviar só o <strong>Normal</strong> ou os <strong>3 humores separados</strong> para trocar automaticamente na comemoração e no choro!
               </p>
 
               <input
@@ -335,17 +367,32 @@ export const FamilyPlayersPage: React.FC = () => {
                 type="file"
                 accept="image/*"
                 capture="user"
-                onChange={handleFilePicked}
+                onChange={(e) => handleFilePicked(e, 'normal')}
                 className="hidden"
               />
               <input
                 ref={galleryInputRef}
                 type="file"
                 accept="image/*"
-                onChange={handleFilePicked}
+                onChange={(e) => handleFilePicked(e, 'normal')}
+                className="hidden"
+              />
+              <input
+                ref={celebrateInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleFilePicked(e, 'celebrate')}
+                className="hidden"
+              />
+              <input
+                ref={cryInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleFilePicked(e, 'cry')}
                 className="hidden"
               />
 
+              {/* Main Normal/Smiling Photo */}
               <div className="flex flex-col sm:flex-row justify-center gap-2.5">
                 <button
                   type="button"
@@ -353,7 +400,7 @@ export const FamilyPlayersPage: React.FC = () => {
                   className="inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-400 px-5 py-3 text-sm font-black text-slate-950 hover:bg-sky-300 active:scale-95 transition"
                 >
                   <Camera className="w-4 h-4" />
-                  Tirar Foto com Câmera
+                  Tirar Foto (Normal 😊)
                 </button>
                 <button
                   type="button"
@@ -361,8 +408,93 @@ export const FamilyPlayersPage: React.FC = () => {
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-5 py-3 text-sm font-bold text-white hover:bg-white/15 active:scale-95 transition"
                 >
                   <ImageIcon className="w-4 h-4" />
-                  Escolher da Galeria
+                  {photoDataUrl ? 'Trocar Normal 😊' : 'Enviar Avatar Normal 😊'}
                 </button>
+              </div>
+
+              {/* Optional Custom Celebrate & Cry Avatars */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-white/10">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {celebratePhotoDataUrl ? (
+                      <img
+                        src={celebratePhotoDataUrl}
+                        alt="Comemorando"
+                        className="w-10 h-10 rounded-full object-cover border border-amber-300 shrink-0"
+                      />
+                    ) : (
+                      <span className="text-2xl shrink-0">👑</span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-amber-200 truncate">
+                        Avatar Comemorando
+                      </p>
+                      <p className="text-[10px] text-slate-400">
+                        {celebratePhotoDataUrl ? '✓ Enviado!' : 'Opcional (JPG/PNG/GIF)'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => celebrateInputRef.current?.click()}
+                      className="rounded-xl bg-amber-400 px-3 py-1.5 text-[11px] font-black text-slate-950 hover:bg-amber-300"
+                    >
+                      {celebratePhotoDataUrl ? 'Trocar' : 'Enviar'}
+                    </button>
+                    {celebratePhotoDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setCelebratePhotoDataUrl(undefined)}
+                        aria-label="Remover avatar comemorando"
+                        className="p-1.5 text-slate-400 hover:text-rose-300"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-sky-400/30 bg-sky-500/10 p-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {cryPhotoDataUrl ? (
+                      <img
+                        src={cryPhotoDataUrl}
+                        alt="Chorando"
+                        className="w-10 h-10 rounded-full object-cover border border-sky-300 shrink-0"
+                      />
+                    ) : (
+                      <span className="text-2xl shrink-0">😭</span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-sky-200 truncate">
+                        Avatar Chorando
+                      </p>
+                      <p className="text-[10px] text-slate-400">
+                        {cryPhotoDataUrl ? '✓ Enviado!' : 'Opcional (JPG/PNG/GIF)'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => cryInputRef.current?.click()}
+                      className="rounded-xl bg-sky-400 px-3 py-1.5 text-[11px] font-black text-slate-950 hover:bg-sky-300"
+                    >
+                      {cryPhotoDataUrl ? 'Trocar' : 'Enviar'}
+                    </button>
+                    {cryPhotoDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setCryPhotoDataUrl(undefined)}
+                        aria-label="Remover avatar chorando"
+                        className="p-1.5 text-slate-400 hover:text-rose-300"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
