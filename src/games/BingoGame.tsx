@@ -1619,26 +1619,63 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta }) => {
           </div>
 
           <div className="lg:col-span-7 rounded-3xl border border-white/10 bg-slate-900/70 p-4">
-            <div className={`grid gap-1.5 ${mode === 75 ? 'grid-cols-15' : 'grid-cols-10'}`}>
-              {Array.from({ length: mode }, (_, idx) => idx + 1).map((n) => {
-                const isDrawn = drawnSet.has(n);
-                const isLast = n === lastBall;
-                return (
-                  <div
-                    key={n}
-                    className={`flex aspect-square items-center justify-center rounded-lg text-sm sm:text-base font-extrabold tabular-nums transition ${
-                      isLast
-                        ? 'bg-amber-400 text-slate-950 ring-2 ring-white scale-110 z-10'
-                        : isDrawn
-                        ? 'bg-amber-500/30 text-amber-200 border border-amber-400/50'
-                        : 'bg-slate-800/40 text-slate-600'
-                    }`}
-                  >
-                    {n}
-                  </div>
-                );
-              })}
-            </div>
+            {mode === 75 ? (
+              <div className="space-y-2">
+                {(['B', 'I', 'N', 'G', 'O'] as const).map((letter, rowIdx) => {
+                  const start = rowIdx * 15 + 1;
+                  return (
+                    <div key={letter} className="flex items-center gap-2">
+                      <div
+                        className={`w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-xl bg-gradient-to-br ${BINGO_LETTERS[letter].bg} flex items-center justify-center font-black text-white text-lg sm:text-xl shadow-md`}
+                      >
+                        {letter}
+                      </div>
+                      <div className="flex-1 grid grid-cols-15 gap-1.5">
+                        {Array.from({ length: 15 }, (_, i) => start + i).map((n) => {
+                          const isDrawn = drawnSet.has(n);
+                          const isLast = n === lastBall;
+                          return (
+                            <div
+                              key={n}
+                              className={`flex aspect-square items-center justify-center rounded-lg text-sm sm:text-base font-extrabold tabular-nums transition ${
+                                isLast
+                                  ? 'bg-amber-400 text-slate-950 ring-2 ring-white scale-110 z-10'
+                                  : isDrawn
+                                  ? 'bg-amber-500/30 text-amber-200 border border-amber-400/50'
+                                  : 'bg-slate-800/40 text-slate-600'
+                              }`}
+                            >
+                              {n}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-10 gap-1.5">
+                {Array.from({ length: 90 }, (_, idx) => idx + 1).map((n) => {
+                  const isDrawn = drawnSet.has(n);
+                  const isLast = n === lastBall;
+                  return (
+                    <div
+                      key={n}
+                      className={`flex aspect-square items-center justify-center rounded-lg text-sm sm:text-base font-extrabold tabular-nums transition ${
+                        isLast
+                          ? 'bg-amber-400 text-slate-950 ring-2 ring-white scale-110 z-10'
+                          : isDrawn
+                          ? 'bg-amber-500/30 text-amber-200 border border-amber-400/50'
+                          : 'bg-slate-800/40 text-slate-600'
+                      }`}
+                    >
+                      {n}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
