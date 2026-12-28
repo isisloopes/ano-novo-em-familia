@@ -15,6 +15,9 @@ import {
   FamilyPlayer,
   PlayerGender,
   HairStyle,
+  NoseStyle,
+  EarStyle,
+  MouthStyle,
   CartoonConfig,
   FAMILY_PLAYERS_STORAGE_KEY,
   SKIN_TONES,
@@ -41,6 +44,26 @@ const HAIR_STYLE_LABELS: { id: HairStyle; label: string }[] = [
   { id: 'bun', label: 'Coque' },
   { id: 'spiky', label: 'Topete' },
   { id: 'bald', label: 'Careca' },
+];
+
+const NOSE_STYLE_LABELS: { id: NoseStyle; label: string }[] = [
+  { id: 'dot', label: 'Pontinho' },
+  { id: 'upturned', label: 'Arrebitado' },
+  { id: 'round', label: 'Arredondado' },
+  { id: 'thin', label: 'Fino' },
+];
+
+const EAR_STYLE_LABELS: { id: EarStyle; label: string }[] = [
+  { id: 'small', label: 'Pequena' },
+  { id: 'normal', label: 'Normal' },
+  { id: 'large', label: 'Grande' },
+  { id: 'earring', label: 'Com brinco' },
+];
+
+const MOUTH_STYLE_LABELS: { id: MouthStyle; label: string }[] = [
+  { id: 'open', label: 'Sorriso' },
+  { id: 'smirk', label: 'De lado' },
+  { id: 'laugh', label: 'Risada' },
 ];
 
 const MEDIA_ACCEPT = 'image/*,video/mp4,video/webm,.mp4,.webm';
@@ -656,6 +679,79 @@ export const FamilyPlayersPage: React.FC = () => {
                         }`}
                         style={{ backgroundColor: c }}
                       />
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Nose, Ears & Mouth Selectors */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">Nariz</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {NOSE_STYLE_LABELS.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => {
+                          sound.click();
+                          setCartoon((prev) => ({ ...prev, noseStyle: n.id }));
+                        }}
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
+                          (cartoon.noseStyle ?? 'upturned') === n.id
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {n.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">Orelhas</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {EAR_STYLE_LABELS.map((e) => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        onClick={() => {
+                          sound.click();
+                          setCartoon((prev) => ({ ...prev, earStyle: e.id }));
+                        }}
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
+                          (cartoon.earStyle ?? 'normal') === e.id
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {e.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">Boca (Normal)</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MOUTH_STYLE_LABELS.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          sound.click();
+                          setPreviewMood('normal');
+                          setCartoon((prev) => ({ ...prev, mouthStyle: m.id }));
+                        }}
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
+                          (cartoon.mouthStyle ?? 'open') === m.id
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
                     ))}
                   </div>
                 </div>

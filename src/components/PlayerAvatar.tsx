@@ -33,137 +33,427 @@ const FULLBODY_SIZE_CLASSES: Record<AvatarSize, string> = {
 };
 
 const CartoonSVG: React.FC<{ config: CartoonConfig; mood: AvatarMood }> = ({ config, mood }) => {
-  const { skinColor, hairStyle, hairColor, shirtColor, hasGlasses, hasBeard } = config;
-  const bg =
-    mood === 'celebrate'
-      ? '#422006'
-      : mood === 'cry'
-      ? '#1E293B'
-      : '#0F172A';
+  const {
+    skinColor,
+    hairStyle,
+    hairColor,
+    shirtColor,
+    hasGlasses,
+    hasBeard,
+    noseStyle = 'upturned',
+    earStyle = 'normal',
+    mouthStyle = 'open',
+  } = config;
+
+  const bgStart =
+    mood === 'celebrate' ? '#451A03' : mood === 'cry' ? '#0F172A' : '#131C31';
+  const bgEnd =
+    mood === 'celebrate' ? '#1C1917' : mood === 'cry' ? '#1E293B' : '#0B1120';
+
+  const earRx = earStyle === 'small' ? 4.8 : earStyle === 'large' ? 8.2 : 6.2;
+  const earRy = earStyle === 'small' ? 6.5 : earStyle === 'large' ? 10.5 : 8.2;
 
   return (
-    <svg viewBox="0 0 100 100" className="w-full h-full">
-      <rect width="100" height="100" fill={bg} />
+    <svg viewBox="0 0 120 140" className="w-full h-full">
+      <defs>
+        <radialGradient id="avatarBgGrad" cx="50%" cy="40%" r="65%">
+          <stop offset="0%" stopColor={bgStart} />
+          <stop offset="100%" stopColor={bgEnd} />
+        </radialGradient>
+        <radialGradient id="blushGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={mood === 'cry' ? '#60A5FA' : '#FB7185'} stopOpacity={mood === 'celebrate' ? '0.6' : '0.42'} />
+          <stop offset="100%" stopColor={mood === 'cry' ? '#60A5FA' : '#FB7185'} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {/* Background */}
+      <rect width="120" height="140" fill="url(#avatarBgGrad)" />
 
       {mood === 'celebrate' && (
-        <circle cx="50" cy="48" r="42" fill="#FACC15" opacity="0.22" />
+        <circle cx="60" cy="64" r="52" fill="#FACC15" opacity="0.18" />
       )}
 
+      {/* ================================================================ */}
+      {/* LAYER 1: BACK HAIR (Long / Curly / Bun volume behind head)       */}
+      {/* ================================================================ */}
       {hairStyle === 'long' && (
-        <path d="M22 44 C20 22, 80 22, 78 44 L82 88 L18 88 Z" fill={hairColor} />
+        <g>
+          <path
+            d="M25 60 C21 30, 99 30, 95 60 L99 116 C99 124, 88 126, 84 118 L36 118 C32 126, 21 124, 21 116 Z"
+            fill={hairColor}
+          />
+          {/* Subtle back hair sheen */}
+          <path
+            d="M28 70 Q32 95 27 112"
+            stroke="#FFFFFF"
+            strokeOpacity="0.14"
+            strokeWidth="3"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d="M92 70 Q88 95 93 112"
+            stroke="#FFFFFF"
+            strokeOpacity="0.14"
+            strokeWidth="3"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
       )}
+
       {hairStyle === 'curly' && (
         <g fill={hairColor}>
-          <circle cx="24" cy="44" r="12" />
-          <circle cx="76" cy="44" r="12" />
-          <circle cx="26" cy="30" r="11" />
-          <circle cx="74" cy="30" r="11" />
-          <circle cx="38" cy="22" r="11" />
-          <circle cx="62" cy="22" r="11" />
-          <circle cx="50" cy="20" r="12" />
-          <circle cx="24" cy="58" r="10" />
-          <circle cx="76" cy="58" r="10" />
+          <circle cx="26" cy="58" r="14" />
+          <circle cx="94" cy="58" r="14" />
+          <circle cx="24" cy="76" r="13" />
+          <circle cx="96" cy="76" r="13" />
+          <circle cx="28" cy="40" r="14" />
+          <circle cx="92" cy="40" r="14" />
+          <circle cx="42" cy="27" r="14" />
+          <circle cx="78" cy="27" r="14" />
+          <circle cx="60" cy="23" r="15" />
+          <circle cx="30" cy="92" r="11" />
+          <circle cx="90" cy="92" r="11" />
         </g>
       )}
-      {hairStyle === 'bun' && <circle cx="50" cy="14" r="11" fill={hairColor} />}
 
-      <path d="M16 100 C18 76, 82 76, 84 100 Z" fill={shirtColor} />
-      <rect x="43" y="68" width="14" height="14" rx="5" fill={skinColor} />
-      <circle cx="25" cy="50" r="6" fill={skinColor} />
-      <circle cx="75" cy="50" r="6" fill={skinColor} />
-      <ellipse cx="50" cy="49" rx="25" ry="27" fill={skinColor} />
+      {hairStyle === 'bun' && (
+        <g>
+          <circle cx="60" cy="18" r="14" fill={hairColor} />
+          <path
+            d="M52 14 Q60 9 68 14"
+            stroke="#FFFFFF"
+            strokeOpacity="0.22"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            fill="none"
+          />
+          {/* Golden hair tie */}
+          <ellipse cx="60" cy="29" rx="11" ry="3.2" fill="#FACC15" />
+        </g>
+      )}
 
-      <ellipse
-        cx="34"
-        cy="56"
-        rx="4.5"
-        ry="2.8"
-        fill={mood === 'cry' ? '#60A5FA' : '#FB7185'}
-        opacity={mood === 'celebrate' ? 0.55 : 0.35}
+      {/* ================================================================ */}
+      {/* SHOULDERS / SHIRT + NECK (with chin shadow)                      */}
+      {/* ================================================================ */}
+      <path
+        d="M16 140 C18 110, 40 102, 60 102 C80 102, 102 110, 104 140 Z"
+        fill={shirtColor}
       />
-      <ellipse
-        cx="66"
-        cy="56"
-        rx="4.5"
-        ry="2.8"
-        fill={mood === 'cry' ? '#60A5FA' : '#FB7185'}
-        opacity={mood === 'celebrate' ? 0.55 : 0.35}
+      {/* Shirt collar curve */}
+      <path
+        d="M44 104 Q60 116 76 104"
+        fill="none"
+        stroke="#0F172A"
+        strokeOpacity="0.18"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      {/* Neck */}
+      <rect x="51" y="88" width="18" height="20" rx="7" fill={skinColor} />
+      {/* Soft shadow under chin */}
+      <ellipse cx="60" cy="94" rx="10" ry="5.5" fill="#0F172A" opacity="0.16" />
+
+      {/* ================================================================ */}
+      {/* LAYER 2: EARS (aligned with eyes + subtle inner shadow)          */}
+      {/* ================================================================ */}
+      <g>
+        <ellipse cx="30" cy="67" rx={earRx} ry={earRy} fill={skinColor} />
+        <ellipse cx="30.5" cy="67.5" rx={earRx * 0.52} ry={earRy * 0.56} fill="#7C2D12" opacity="0.18" />
+
+        <ellipse cx="90" cy="67" rx={earRx} ry={earRy} fill={skinColor} />
+        <ellipse cx="89.5" cy="67.5" rx={earRx * 0.52} ry={earRy * 0.56} fill="#7C2D12" opacity="0.18" />
+      </g>
+
+      {/* ================================================================ */}
+      {/* LAYER 3: HEAD                                                    */}
+      {/* ================================================================ */}
+      <path
+        d="M31 62 C31 35, 89 35, 89 62 C89 83, 76 96, 60 96 C44 96, 31 83, 31 62 Z"
+        fill={skinColor}
       />
 
-      {hairStyle === 'short' && (
-        <path d="M25 44 C25 22, 75 22, 75 44 C68 33, 32 33, 25 44 Z" fill={hairColor} />
-      )}
-      {hairStyle === 'spiky' && (
-        <path
-          d="M24 44 L28 24 L38 32 L46 16 L54 30 L64 18 L72 30 L76 44 C68 35, 32 35, 24 44 Z"
-          fill={hairColor}
-        />
-      )}
-      {(hairStyle === 'long' || hairStyle === 'bun') && (
-        <path
-          d="M25 46 C25 22, 75 22, 75 46 C66 32, 54 30, 50 35 C46 30, 34 32, 25 46 Z"
-          fill={hairColor}
-        />
-      )}
-
+      {/* Beard (softly contoured to jawline) */}
       {hasBeard && (
         <path
-          d="M28 56 C28 76, 72 76, 72 56 C66 64, 34 64, 28 56 Z"
+          d="M33 70 C33 91, 46 98, 60 98 C74 98, 87 91, 87 70 C81 79, 72 82, 60 82 C48 82, 39 79, 33 70 Z"
           fill={hairColor}
-          opacity="0.9"
+          opacity="0.92"
         />
       )}
 
+      {/* ================================================================ */}
+      {/* LAYER 4: FACE (Blush, Eyes, Eyebrows, Nose, Mouth)               */}
+      {/* ================================================================ */}
+      {/* Soft Blush */}
+      <ellipse cx="42" cy="74" rx="8.5" ry="5.5" fill="url(#blushGrad)" />
+      <ellipse cx="78" cy="74" rx="8.5" ry="5.5" fill="url(#blushGrad)" />
+
+      {/* Eyes & Eyebrows by Mood */}
       {mood === 'normal' && (
         <g>
-          <circle cx="40" cy="48" r="3.4" fill="#0F172A" />
-          <circle cx="60" cy="48" r="3.4" fill="#0F172A" />
-          <circle cx="41.2" cy="46.8" r="1.1" fill="#FFFFFF" />
-          <circle cx="61.2" cy="46.8" r="1.1" fill="#FFFFFF" />
-          <path d="M35 41 Q40 39 45 41" stroke={hairColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <path d="M55 41 Q60 39 65 41" stroke={hairColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          {/* Left Eye */}
+          <ellipse cx="47" cy="64" rx="5.2" ry="5.8" fill="#FFFFFF" />
+          <circle cx="47.3" cy="64.3" r="3.9" fill="#3B2F2F" />
+          <circle cx="47.3" cy="64.3" r="2.2" fill="#0F172A" />
+          <circle cx="48.8" cy="62.4" r="1.45" fill="#FFFFFF" />
+          <circle cx="45.8" cy="65.8" r="0.7" fill="#FFFFFF" />
+
+          {/* Right Eye */}
+          <ellipse cx="73" cy="64" rx="5.2" ry="5.8" fill="#FFFFFF" />
+          <circle cx="72.7" cy="64.3" r="3.9" fill="#3B2F2F" />
+          <circle cx="72.7" cy="64.3" r="2.2" fill="#0F172A" />
+          <circle cx="74.2" cy="62.4" r="1.45" fill="#FFFFFF" />
+          <circle cx="71.2" cy="65.8" r="0.7" fill="#FFFFFF" />
+
+          {/* Organic Rounded Eyebrows */}
+          <path d="M40 54.5 Q47 51.5 53.5 54" stroke={hairColor} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <path d="M66.5 54 Q73 51.5 80 54.5" stroke={hairColor} strokeWidth="2.8" fill="none" strokeLinecap="round" />
         </g>
       )}
 
       {mood === 'celebrate' && (
         <g>
-          <path d="M35 49 Q40 42 45 49" stroke="#0F172A" strokeWidth="3.2" fill="none" strokeLinecap="round" />
-          <path d="M55 49 Q60 42 65 49" stroke="#0F172A" strokeWidth="3.2" fill="none" strokeLinecap="round" />
-          <path d="M34 40 Q40 36 46 40" stroke={hairColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <path d="M54 40 Q60 36 66 40" stroke={hairColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          {/* Happy squinting crescent eyes ^ ^ */}
+          <path d="M41 65 Q47 57.5 53 65" stroke="#1E1B18" strokeWidth="3.4" fill="none" strokeLinecap="round" />
+          <path d="M67 65 Q73 57.5 79 65" stroke="#1E1B18" strokeWidth="3.4" fill="none" strokeLinecap="round" />
+          {/* Raised joyful brows */}
+          <path d="M40 52.5 Q47 48.5 54 52" stroke={hairColor} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <path d="M66 52 Q73 48.5 80 52.5" stroke={hairColor} strokeWidth="2.8" fill="none" strokeLinecap="round" />
         </g>
       )}
 
       {mood === 'cry' && (
         <g>
-          <path d="M35 45 L44 49 L35 53" stroke="#0F172A" strokeWidth="2.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M65 45 L56 49 L65 53" stroke="#0F172A" strokeWidth="2.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M34 42 Q40 38 45 40" stroke={hairColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <path d="M55 40 Q60 38 66 42" stroke={hairColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <path d="M37 53 C34 62, 34 70, 37 74 C40 70, 40 62, 37 53 Z" fill="#38BDF8" opacity="0.92" />
-          <path d="M63 53 C60 62, 60 70, 63 74 C66 70, 66 62, 63 53 Z" fill="#38BDF8" opacity="0.92" />
+          {/* Squeezed crying eyes > < */}
+          <path d="M41 60.5 L51 64.5 L41 68.5" stroke="#1E1B18" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M79 60.5 L69 64.5 L79 68.5" stroke="#1E1B18" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Sad sloped brows */}
+          <path d="M40 55.5 Q47 51 53.5 52.5" stroke={hairColor} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <path d="M66.5 52.5 Q73 51 80 55.5" stroke={hairColor} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          {/* Animated streaming tears */}
+          <g fill="#38BDF8">
+            <path d="M44 69 C40.5 78, 40.5 87, 44 92 C47.5 87, 47.5 78, 44 69 Z" opacity="0.9">
+              <animate attributeName="opacity" values="0.95;0.55;0.95" dur="0.9s" repeatCount="indefinite" />
+            </path>
+            <path d="M76 69 C72.5 78, 72.5 87, 76 92 C79.5 87, 79.5 78, 76 69 Z" opacity="0.9">
+              <animate attributeName="opacity" values="0.6;0.95;0.6" dur="0.9s" repeatCount="indefinite" />
+            </path>
+            <circle cx="44" cy="97" r="2.2">
+              <animate attributeName="cy" values="92;104" dur="0.9s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="1;0" dur="0.9s" repeatCount="indefinite" />
+            </circle>
+            <circle cx="76" cy="97" r="2.2">
+              <animate attributeName="cy" values="94;106" dur="0.9s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="1;0" dur="0.9s" repeatCount="indefinite" />
+            </circle>
+          </g>
+        </g>
+      )}
+
+      {/* Nose (4 cute subtle options) */}
+      {noseStyle === 'dot' && (
+        <circle cx="60" cy="72" r="2.1" fill="#7C2D12" opacity="0.32" />
+      )}
+      {noseStyle === 'upturned' && (
+        <path
+          d="M58.5 69.5 Q60 73.5 62.5 72"
+          stroke="#7C2D12"
+          strokeOpacity="0.4"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          fill="none"
+        />
+      )}
+      {noseStyle === 'round' && (
+        <path
+          d="M57 71.5 Q60 75 63 71.5"
+          stroke="#7C2D12"
+          strokeOpacity="0.4"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          fill="none"
+        />
+      )}
+      {noseStyle === 'thin' && (
+        <path
+          d="M60 66 L59.2 72.5 Q60.5 73.5 62 72.8"
+          stroke="#7C2D12"
+          strokeOpacity="0.38"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          fill="none"
+        />
+      )}
+
+      {/* Mouth by Mood & Style */}
+      {mood === 'normal' && mouthStyle === 'open' && (
+        <path
+          d="M51 79.5 Q60 87 69 79.5"
+          stroke="#7C2D12"
+          strokeWidth="2.9"
+          fill="none"
+          strokeLinecap="round"
+        />
+      )}
+      {mood === 'normal' && mouthStyle === 'smirk' && (
+        <path
+          d="M53 81 Q61 84.5 68.5 78.5"
+          stroke="#7C2D12"
+          strokeWidth="2.9"
+          fill="none"
+          strokeLinecap="round"
+        />
+      )}
+      {mood === 'normal' && mouthStyle === 'laugh' && (
+        <g>
+          <path d="M49.5 78.5 Q60 91 70.5 78.5 Z" fill="#991B1B" />
+          <path d="M51.5 78.5 Q60 82.5 68.5 78.5 Z" fill="#FFFFFF" />
+          <ellipse cx="60" cy="85.8" rx="4.5" ry="2.2" fill="#FB7185" />
+        </g>
+      )}
+      {mood === 'celebrate' && (
+        <g>
+          <path d="M48 77.5 Q60 93.5 72 77.5 Z" fill="#991B1B" />
+          <path d="M50 77.5 Q60 82 70 77.5 Z" fill="#FFFFFF" />
+          <ellipse cx="60" cy="86.5" rx="5.2" ry="2.6" fill="#FB7185" />
+        </g>
+      )}
+      {mood === 'cry' && (
+        <g>
+          {/* Trembling sad pout / biquinho */}
+          <path
+            d="M51 85.5 Q60 77.5 69 85.5"
+            stroke="#7C2D12"
+            strokeWidth="3.1"
+            fill="none"
+            strokeLinecap="round"
+          />
+          <path
+            d="M55 87.5 Q60 85.5 65 87.5"
+            stroke="#7C2D12"
+            strokeOpacity="0.35"
+            strokeWidth="1.6"
+            fill="none"
+            strokeLinecap="round"
+          />
+        </g>
+      )}
+
+      {/* ================================================================ */}
+      {/* LAYER 5: FRONT / TOP HAIR (100% wraps crown & sides, no bald gap)*/}
+      {/* ================================================================ */}
+      {hairStyle === 'short' && (
+        <g>
+          <path
+            d="M29 63 C26 36, 40 24, 60 24 C80 24, 94 36, 91 63 C89 53, 84 46, 76 44 C69 42, 62 45, 55 43 C45 40, 34 48, 29 63 Z"
+            fill={hairColor}
+          />
+          <path
+            d="M42 33 Q58 27 74 33"
+            stroke="#FFFFFF"
+            strokeOpacity="0.22"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      )}
+
+      {hairStyle === 'spiky' && (
+        <g>
+          <path
+            d="M29 62 C26 44, 30 34, 36 27 L42 33 L49 18 L57 29 L66 16 L73 29 L83 22 L86 35 C92 42, 93 52, 91 62 C88 50, 81 45, 72 44 C61 42, 46 43, 35 50 Z"
+            fill={hairColor}
+          />
+          <path
+            d="M47 32 Q60 27 74 33"
+            stroke="#FFFFFF"
+            strokeOpacity="0.22"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      )}
+
+      {(hairStyle === 'long' || hairStyle === 'bun') && (
+        <g>
+          <path
+            d="M28 65 C25 36, 40 24, 60 24 C80 24, 95 36, 92 65 C89 53, 81 44, 70 43 C64 42, 60 45, 57 47 C52 43, 40 44, 28 65 Z"
+            fill={hairColor}
+          />
+          <path
+            d="M40 34 Q57 27 76 34"
+            stroke="#FFFFFF"
+            strokeOpacity="0.22"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      )}
+
+      {hairStyle === 'curly' && (
+        <g>
+          <path
+            d="M28 60 C27 36, 41 26, 60 26 C79 26, 93 36, 92 60 C87 50, 80 44, 72 45 C65 46, 60 43, 53 45 C44 47, 35 49, 28 60 Z"
+            fill={hairColor}
+          />
+          <circle cx="42" cy="37" r="7" fill={hairColor} />
+          <circle cx="60" cy="34" r="8" fill={hairColor} />
+          <circle cx="78" cy="37" r="7" fill={hairColor} />
+          <path
+            d="M44 33 Q60 28 76 33"
+            stroke="#FFFFFF"
+            strokeOpacity="0.2"
+            strokeWidth="3"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      )}
+
+      {/* ================================================================ */}
+      {/* LAYER 6: ACCESSORIES (Earrings, Glasses)                         */}
+      {/* ================================================================ */}
+      {earStyle === 'earring' && (
+        <g>
+          <circle cx="29" cy="75.5" r="3" fill="#FACC15" stroke="#B45309" strokeWidth="1" />
+          <circle cx="91" cy="75.5" r="3" fill="#FACC15" stroke="#B45309" strokeWidth="1" />
         </g>
       )}
 
       {hasGlasses && (
-        <g stroke="#0F172A" strokeWidth="2.4" fill="rgba(255,255,255,0.18)">
-          <rect x="31" y="42" width="16" height="12" rx="4" />
-          <rect x="53" y="42" width="16" height="12" rx="4" />
-          <line x1="47" y1="48" x2="53" y2="48" />
-        </g>
-      )}
-
-      {mood === 'normal' && (
-        <path d="M42 61 Q50 67 58 61" stroke="#7C2D12" strokeWidth="2.8" fill="none" strokeLinecap="round" />
-      )}
-      {mood === 'celebrate' && (
         <g>
-          <path d="M39 59 Q50 74 61 59 Z" fill="#991B1B" />
-          <path d="M41 59 Q50 63 59 59 Z" fill="#FFFFFF" />
+          <rect
+            x="36.5"
+            y="56.5"
+            width="20.5"
+            height="14.5"
+            rx="5.5"
+            fill="rgba(255,255,255,0.16)"
+            stroke="#0F172A"
+            strokeWidth="2.6"
+          />
+          <rect
+            x="63"
+            y="56.5"
+            width="20.5"
+            height="14.5"
+            rx="5.5"
+            fill="rgba(255,255,255,0.16)"
+            stroke="#0F172A"
+            strokeWidth="2.6"
+          />
+          <path d="M57 63 Q60 61.5 63 63" stroke="#0F172A" strokeWidth="2.6" fill="none" />
+          <line x1="31" y1="62.5" x2="36.5" y2="63" stroke="#0F172A" strokeWidth="2.4" />
+          <line x1="83.5" y1="63" x2="89" y2="62.5" stroke="#0F172A" strokeWidth="2.4" />
+          {/* Subtle lens glare */}
+          <line x1="40" y1="60" x2="43.5" y2="63.5" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
+          <line x1="66.5" y1="60" x2="70" y2="63.5" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
         </g>
-      )}
-      {mood === 'cry' && (
-        <path d="M41 66 Q50 58 59 66" stroke="#7C2D12" strokeWidth="3" fill="none" strokeLinecap="round" />
       )}
     </svg>
   );

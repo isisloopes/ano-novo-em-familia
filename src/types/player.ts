@@ -1,5 +1,8 @@
 export type PlayerGender = 'F' | 'M' | 'O';
 export type HairStyle = 'short' | 'long' | 'curly' | 'bun' | 'spiky' | 'bald';
+export type NoseStyle = 'dot' | 'upturned' | 'round' | 'thin';
+export type EarStyle = 'small' | 'normal' | 'large' | 'earring';
+export type MouthStyle = 'open' | 'smirk' | 'laugh';
 
 export interface CartoonConfig {
   skinColor: string;
@@ -8,6 +11,9 @@ export interface CartoonConfig {
   shirtColor: string;
   hasGlasses: boolean;
   hasBeard: boolean;
+  noseStyle?: NoseStyle;
+  earStyle?: EarStyle;
+  mouthStyle?: MouthStyle;
 }
 
 export interface FamilyPlayer {
@@ -70,6 +76,9 @@ export function defaultCartoonForGender(gender: PlayerGender): CartoonConfig {
       shirtColor: '#F43F5E',
       hasGlasses: false,
       hasBeard: false,
+      noseStyle: 'upturned',
+      earStyle: 'earring',
+      mouthStyle: 'open',
     };
   }
   if (gender === 'M') {
@@ -80,6 +89,9 @@ export function defaultCartoonForGender(gender: PlayerGender): CartoonConfig {
       shirtColor: '#38BDF8',
       hasGlasses: false,
       hasBeard: false,
+      noseStyle: 'round',
+      earStyle: 'normal',
+      mouthStyle: 'open',
     };
   }
   return {
@@ -89,6 +101,9 @@ export function defaultCartoonForGender(gender: PlayerGender): CartoonConfig {
     shirtColor: '#8B5CF6',
     hasGlasses: false,
     hasBeard: false,
+    noseStyle: 'dot',
+    earStyle: 'normal',
+    mouthStyle: 'laugh',
   };
 }
 
