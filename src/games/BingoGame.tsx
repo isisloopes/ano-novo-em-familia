@@ -57,6 +57,13 @@ interface FalseAlarmRecord {
   paid: boolean;
 }
 
+interface PlayerNightStats {
+  name: string;
+  cinquinas: number;
+  fullCards: number;
+  falseAlarms: number;
+}
+
 interface BingoState {
   mode: BingoMode;
   drawn: number[];
@@ -262,6 +269,11 @@ export const BingoGame: React.FC<BingoGameProps> = ({
   onBackToMenu,
 }) => {
   const [rawState, setState] = useLocalStorage<BingoState>('anf_bingo_state', DEFAULT_BINGO_STATE);
+  const [nightRanking, setNightRanking] = useLocalStorage<Record<string, PlayerNightStats>>(
+    'anf_bingo_ranking_v1',
+    {}
+  );
+  const [confirmClearRanking, setConfirmClearRanking] = useState(false);
   const [familyPlayers] = useState<FamilyPlayer[]>(() => loadFamilyPlayers());
 
   // Automatically include globally registered Family Players in the Bingo roster
@@ -768,6 +780,26 @@ export const BingoGame: React.FC<BingoGameProps> = ({
         };
       });
 
+      // Accumulate in overall Night Ranking (persists across rounds!)
+      const rankKey = finalName.toLowerCase();
+      setNightRanking((prev) => {
+        const cur = prev[rankKey] ?? {
+          name: finalName,
+          cinquinas: 0,
+          fullCards: 0,
+          falseAlarms: 0,
+        };
+        return {
+          ...prev,
+          [rankKey]: {
+            ...cur,
+            name: finalName,
+            cinquinas: isSeekingCinquina ? cur.cinquinas + 1 : cur.cinquinas,
+            fullCards: !isSeekingCinquina ? cur.fullCards + 1 : cur.fullCards,
+          },
+        };
+      });
+
       // If Full Card was just won, launch the festive Finale Show!
       if (!isSeekingCinquina) {
         setShowFinale(true);
@@ -790,6 +822,25 @@ export const BingoGame: React.FC<BingoGameProps> = ({
           ...base,
           players: addToRosterIfNew(base.players),
           falseAlarms: [...base.falseAlarms, record],
+        };
+      });
+
+      // Accumulate False Alarm in overall Night Ranking
+      const rankKey = finalName.toLowerCase();
+      setNightRanking((prev) => {
+        const cur = prev[rankKey] ?? {
+          name: finalName,
+          cinquinas: 0,
+          fullCards: 0,
+          falseAlarms: 0,
+        };
+        return {
+          ...prev,
+          [rankKey]: {
+            ...cur,
+            name: finalName,
+            falseAlarms: cur.falseAlarms + 1,
+          },
         };
       });
     }
@@ -1576,6 +1627,16 @@ export const BingoGame: React.FC<BingoGameProps> = ({
       </div>
     );
 
+  const sortedRanking = Object.values(nightRanking).sort((a, b) => {
+    if (b.fullCards !== a.fullCards) return b.fullCards - a.fullCards;
+    if (b.cinquinas !== a.cinquinas) return b.cinquinas - a.cinquinas;
+    return a.falseAlarms - b.falseAlarms;
+  });
+
+  const topFalseAlarmer = Object.values(nightRanking)
+    .filter((r) => r.falseAlarms > 0)
+    .sort((a, b) => b.falseAlarms - a.falseAlarms)[0] ?? null;
+
   // Festive End-of-Round Celebration & Crying Players Stage (works in Normal & TV mode!)
   const renderFinaleOverlay = () => {
     if (!showFinale) return null;
@@ -2197,10 +2258,121 @@ export const BingoGame: React.FC<BingoGameProps> = ({
       )}
 
       {/* ================================================================= */}
-      {/* TAB 2: PARTICIPATING PLAYERS & PENALTY TRACKER                    */}
+      {/* TAB 2: PARTICIPATING PLAYERS & NIGHT RANKING                      */}
       {/* ================================================================= */}
       {activeTab === 'players' && (
         <div className="space-y-4 animate-pop-in">
+          {/* Overall Night Ranking Card */}
+          <div className="rounded-3xl border border-amber-400/35 bg-gradient-to-br from-amber-500/15 via-slate-900/90 to-indigo-950/40 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-amber-300" />
+                <div>
+                  <h2 className="text-lg sm:text-xl font-black text-gold-gradient">
+                    Ranking Geral da Noite
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    Acumula todas as rodadas (não zera ao iniciar nova partida!)
+                  </p>
+                </div>
+              </div>
+              {sortedRanking.length > 0 && (
+                confirmClearRanking ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => {
+                        sound.click();
+                        setNightRanking({});
+                        setConfirmClearRanking(false);
+                      }}
+                      className="rounded-xl bg-rose-500 px-3 py-1.5 text-xs font-black text-white"
+                    >
+                      Confirmar zerar
+                    </button>
+                    <button
+                      onClick={() => setConfirmClearRanking(false)}
+                      className="rounded-xl bg-white/10 px-2.5 py-1.5 text-xs font-bold text-slate-300"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => {
+                      sound.click();
+                      setConfirmClearRanking(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-400 hover:text-rose-300"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Zerar Ranking
+                  </button>
+                )
+              )}
+            </div>
+
+            {sortedRanking.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-white/15 bg-slate-950/40 p-4 text-center text-xs text-slate-400">
+                Ainda não houve vencedores ou alarmes falsos registrados nesta noite. Jogue a primeira rodada para inaugurar o pódio! 🏆
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {sortedRanking.map((r, idx) => {
+                  const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}º`;
+                  return (
+                    <div
+                      key={r.name}
+                      className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 ${
+                        idx === 0
+                          ? 'border-amber-400/50 bg-amber-400/15'
+                          : 'border-white/10 bg-slate-950/70'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-7 text-center text-lg font-black shrink-0">{medal}</span>
+                        <PlayerAvatar
+                          player={findFamilyPlayer(r.name)}
+                          fallbackEmoji={getAvatar(r.name)}
+                          size="xs"
+                          variant="circle"
+                          mood="normal"
+                        />
+                        <span className="font-black text-white text-sm sm:text-base truncate">
+                          {r.name}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0 text-[11px] font-black">
+                        {r.fullCards > 0 && (
+                          <span className="rounded-full bg-amber-400/25 border border-amber-300/40 px-2.5 py-0.5 text-amber-200">
+                            👑 {r.fullCards} Cheia{r.fullCards > 1 ? 's' : ''}
+                          </span>
+                        )}
+                        {r.cinquinas > 0 && (
+                          <span className="rounded-full bg-emerald-500/20 border border-emerald-400/35 px-2.5 py-0.5 text-emerald-200">
+                            🏆 {r.cinquinas} Cinq.
+                          </span>
+                        )}
+                        {r.falseAlarms > 0 && (
+                          <span className="rounded-full bg-rose-500/20 border border-rose-400/35 px-2.5 py-0.5 text-rose-200">
+                            😭 {r.falseAlarms}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {topFalseAlarmer && (
+                  <div className="pt-1 flex items-center justify-center gap-2 text-xs font-bold text-rose-300">
+                    <span>😭 Campeão(ã) do Alarme Falso da Noite:</span>
+                    <strong className="text-white">
+                      {topFalseAlarmer.name} ({topFalseAlarmer.falseAlarms}x)
+                    </strong>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
           <div className="rounded-3xl border border-amber-400/25 bg-slate-900/85 p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
