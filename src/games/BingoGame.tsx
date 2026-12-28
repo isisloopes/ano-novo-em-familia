@@ -1576,14 +1576,31 @@ export const BingoGame: React.FC<BingoGameProps> = ({
       </div>
     );
 
-  // Festive End-of-Round Celebration & Crying False-Alarm Stage (works in Normal & TV mode!)
+  // Festive End-of-Round Celebration & Crying Players Stage (works in Normal & TV mode!)
   const renderFinaleOverlay = () => {
     if (!showFinale) return null;
     const fullCardWinner = winners.find((w) => w.stageLabel === 'Cartela Cheia') ?? winners[winners.length - 1];
     const cinquinaWinners = winners.filter((w) => w.stageLabel !== 'Cartela Cheia');
-    const uniqueCryers = Array.from(
-      new Map(falseAlarms.map((f) => [f.playerName, f])).values()
+    const falseAlarmByName = new Map(
+      falseAlarms.map((f) => [f.playerName.toLowerCase(), f])
     );
+
+    // Build list of ALL other participating players (excluding the Full Card grand champion)
+    const winnerNameLower = fullCardWinner?.playerName.toLowerCase() ?? '';
+    const allOtherNamesSet = new Set<string>();
+    const otherPlayersList: { name: string; falseAlarm?: FalseAlarmRecord }[] = [];
+
+    for (const pName of [...players, ...falseAlarms.map((f) => f.playerName)]) {
+      const key = pName.toLowerCase();
+      if (key === winnerNameLower || allOtherNamesSet.has(key)) continue;
+      allOtherNamesSet.add(key);
+      otherPlayersList.push({
+        name: pName,
+        falseAlarm: falseAlarmByName.get(key),
+      });
+    }
+
+    const hasAnyFalseAlarm = falseAlarms.length > 0;
 
     return (
       <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#060A14]/95 p-4 backdrop-blur-lg overflow-y-auto">
@@ -1658,36 +1675,50 @@ export const BingoGame: React.FC<BingoGameProps> = ({
             </div>
           )}
 
-          {/* Crying False-Alarm Corner — Full Body with Funny Speech Bubble */}
-          {uniqueCryers.length > 0 && (
-            <div className="rounded-3xl border border-rose-400/45 bg-rose-950/40 p-4 sm:p-5 space-y-4">
+          {/* All Other Players Crying — Full Body with Funny Speech Bubble */}
+          {otherPlayersList.length > 0 && (
+            <div className="rounded-3xl border border-rose-400/45 bg-rose-950/35 p-4 sm:p-5 space-y-4">
               <p className="text-xs font-extrabold uppercase tracking-wider text-rose-300">
-                😭 Cantinho do Alarme Falso — HORA DA PRENDA! 🎡
+                {hasAnyFalseAlarm
+                  ? '😭 Chororô da Rodada — Quem deu Alarme Falso paga Prenda! 🎡'
+                  : '😭 Chororô da Rodada — Não foi dessa vez!'}
               </p>
               <div className="flex flex-wrap justify-center gap-4">
-                {uniqueCryers.map((f) => (
+                {otherPlayersList.map((entry) => (
                   <div
-                    key={f.id}
-                    className="flex flex-col items-center gap-2 rounded-3xl border border-rose-400/40 bg-slate-950/80 p-4"
+                    key={entry.name}
+                    className={`flex flex-col items-center gap-2 rounded-3xl border p-4 ${
+                      entry.falseAlarm
+                        ? 'border-rose-400/70 bg-rose-950/60 shadow-lg shadow-rose-500/15'
+                        : 'border-sky-400/30 bg-slate-950/80'
+                    }`}
                   >
                     <PlayerAvatar
-                      player={findFamilyPlayer(f.playerName)}
-                      fallbackEmoji={getAvatar(f.playerName)}
+                      player={findFamilyPlayer(entry.name)}
+                      fallbackEmoji={getAvatar(entry.name)}
                       mood="cry"
                       size="md"
                       variant="fullbody"
-                      speechBubble="NÃO FOI DESSA VEZ!"
+                      speechBubble={
+                        entry.falseAlarm ? 'ALARME FALSO! 😭' : 'NÃO FOI DESSA VEZ!'
+                      }
                     />
                     <div className="text-center">
-                      <p className="text-base font-black text-rose-100">{f.playerName}</p>
-                      <p className="text-[11px] font-semibold text-rose-300">
-                        Alarme falso ({PATTERN_LABELS[f.pattern]}) 💧
-                      </p>
+                      <p className="text-base font-black text-rose-100">{entry.name}</p>
+                      {entry.falseAlarm ? (
+                        <p className="text-[11px] font-bold text-rose-300">
+                          🎡 Alarme falso ({PATTERN_LABELS[entry.falseAlarm.pattern]}) — Paga prenda!
+                        </p>
+                      ) : (
+                        <p className="text-[11px] font-semibold text-sky-300/90">
+                          Ficou no quase... 💧
+                        </p>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
-              {onOpenRoleta && (
+              {hasAnyFalseAlarm && onOpenRoleta && (
                 <button
                   onClick={() => {
                     sound.click();
