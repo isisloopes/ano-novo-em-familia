@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Plus, Trash2, RotateCcw, Sparkles, Users, PartyPopper, ArrowLeft } from 'lucide-react';
 import { DEFAULT_ROLETA_ITEMS } from '../data/gamesData';
+import { loadFamilyPlayers } from '../types/player';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { sound } from '../utils/sound';
 import { fireConfetti } from '../utils/confetti';
@@ -255,7 +256,8 @@ export const RoletaGame: React.FC<RoletaGameProps> = ({ returnLabel, onReturn })
             <button
               onClick={() => {
                 sound.click();
-                setItems(FAMILY_PRESET);
+                const fam = loadFamilyPlayers().map((p) => p.name);
+                setItems(fam.length >= 2 ? fam : FAMILY_PRESET);
                 setWinner(null);
               }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-pink-400/30 bg-pink-500/10 px-3 py-1.5 text-xs font-bold text-pink-200 hover:bg-pink-500/20"

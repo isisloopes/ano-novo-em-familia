@@ -1,7 +1,9 @@
 import React from 'react';
-import { Sparkles, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Sparkles, Volume2, VolumeX, WifiOff, Users, ChevronRight } from 'lucide-react';
 import { GAMES, GameId } from '../types/game';
 import { CountdownBanner } from './CountdownBanner';
+import { PlayerAvatar } from './PlayerAvatar';
+import { loadFamilyPlayers } from '../types/player';
 import { sound } from '../utils/sound';
 
 interface HubProps {
@@ -11,6 +13,7 @@ interface HubProps {
 }
 
 export const Hub: React.FC<HubProps> = ({ onSelectGame, soundEnabled, onToggleSound }) => {
+  const familyPlayers = loadFamilyPlayers();
   return (
     <div className="min-h-screen pb-10">
       <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6 sm:pt-8 space-y-6">
@@ -45,6 +48,47 @@ export const Hub: React.FC<HubProps> = ({ onSelectGame, soundEnabled, onToggleSo
 
         {/* Midnight Countdown */}
         <CountdownBanner />
+
+        {/* Global Family Players & Avatars Banner */}
+        <button
+          onClick={() => {
+            sound.click();
+            onSelectGame('jogadores');
+          }}
+          className="w-full group flex items-center justify-between gap-3 rounded-3xl border border-amber-400/35 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-fuchsia-500/15 p-4 sm:p-5 text-left hover:border-amber-300/70 active:scale-[0.99] transition shadow-lg"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
+              <Users className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-black text-white group-hover:text-amber-200 transition">
+                  Jogadores da Família
+                </h2>
+                <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
+                  {familyPlayers.length} cadastrado{familyPlayers.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300 truncate">
+                {familyPlayers.length === 0
+                  ? 'Cadastre fotos ou bonequinhos uma vez para comemorar e chorar nos jogos!'
+                  : 'Toque para adicionar fotos, editar avatares ou gerenciar participantes'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {familyPlayers.length > 0 && (
+              <div className="hidden sm:flex -space-x-2">
+                {familyPlayers.slice(0, 5).map((p) => (
+                  <PlayerAvatar key={p.id} player={p} size="xs" mood="normal" />
+                ))}
+              </div>
+            )}
+            <ChevronRight className="w-5 h-5 text-amber-300 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+        </button>
 
         {/* Games Grid */}
         <section aria-label="Escolha um jogo">

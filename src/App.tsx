@@ -3,6 +3,7 @@ import { Home } from 'lucide-react';
 import { GAMES, GameId } from './types/game';
 import { Hub } from './components/Hub';
 import { GameHeader } from './components/GameHeader';
+import { FamilyPlayersPage } from './components/FamilyPlayersPage';
 import { BingoGame } from './games/BingoGame';
 import { MimicaGame } from './games/MimicaGame';
 import { AmigoSecretoGame } from './games/AmigoSecretoGame';
@@ -57,10 +58,16 @@ export function App() {
 
   const renderGame = () => {
     switch (activeGame) {
+      case 'jogadores':
+        return <FamilyPlayersPage />;
       case 'bingo':
         return (
           <BingoGame
             onOpenRoleta={() => openRoletaFrom('bingo')}
+            onOpenFamilyPlayers={() => {
+              setReturnToGame(null);
+              setActiveGame('jogadores');
+            }}
             onBackToMenu={() => {
               setReturnToGame(null);
               setActiveGame('hub');
@@ -111,19 +118,30 @@ export function App() {
         />
       ) : (
         <div className="min-h-screen flex flex-col">
-          {currentMeta && (
+          {activeGame === 'jogadores' ? (
             <GameHeader
-              title={currentMeta.title}
-              emoji={currentMeta.emoji}
+              title="Jogadores da Família"
+              emoji="👥"
               onBack={handleHeaderBack}
-              backLabel={
-                activeGame === 'roleta' && returnToGame
-                  ? `Voltar p/ ${GAMES.find((g) => g.id === returnToGame)?.title ?? 'Jogo'}`
-                  : 'Menu'
-              }
+              backLabel="Menu"
               soundEnabled={soundEnabled}
               onToggleSound={toggleSound}
             />
+          ) : (
+            currentMeta && (
+              <GameHeader
+                title={currentMeta.title}
+                emoji={currentMeta.emoji}
+                onBack={handleHeaderBack}
+                backLabel={
+                  activeGame === 'roleta' && returnToGame
+                    ? `Voltar p/ ${GAMES.find((g) => g.id === returnToGame)?.title ?? 'Jogo'}`
+                    : 'Menu'
+                }
+                soundEnabled={soundEnabled}
+                onToggleSound={toggleSound}
+              />
+            )
           )}
           <main className="flex-1 pb-20">{renderGame()}</main>
 

@@ -29,6 +29,8 @@ import { useLocalStorage } from '../hooks/useLocalStorage';
 import { sound } from '../utils/sound';
 import { fireConfetti } from '../utils/confetti';
 import { BingoPatternCard, BingoPatternType } from '../components/BingoPatternCard';
+import { PlayerAvatar } from '../components/PlayerAvatar';
+import { FamilyPlayer, loadFamilyPlayers } from '../types/player';
 
 type BingoMode = 75 | 90;
 type AutoInterval = 5 | 7 | 10;
@@ -74,6 +76,7 @@ interface BingoState {
 
 interface BingoGameProps {
   onOpenRoleta?: () => void;
+  onOpenFamilyPlayers?: () => void;
   onBackToMenu?: () => void;
 }
 
@@ -253,8 +256,30 @@ function speakBall(
   }
 }
 
-export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta, onBackToMenu }) => {
+export const BingoGame: React.FC<BingoGameProps> = ({
+  onOpenRoleta,
+  onOpenFamilyPlayers,
+  onBackToMenu,
+}) => {
   const [rawState, setState] = useLocalStorage<BingoState>('anf_bingo_state', DEFAULT_BINGO_STATE);
+  const [familyPlayers] = useState<FamilyPlayer[]>(() => loadFamilyPlayers());
+
+  // Automatically include globally registered Family Players in the Bingo roster
+  useEffect(() => {
+    if (familyPlayers.length === 0) return;
+    setState((prev) => {
+      const base = { ...DEFAULT_BINGO_STATE, ...prev };
+      const existing = new Set((base.players ?? []).map((p) => p.toLowerCase()));
+      const additions = familyPlayers
+        .map((fp) => fp.name)
+        .filter((n) => !existing.has(n.toLowerCase()));
+      if (additions.length === 0) return prev;
+      return { ...base, players: [...(base.players ?? []), ...additions] };
+    });
+  }, [familyPlayers, setState]);
+
+  const findFamilyPlayer = (name: string): FamilyPlayer | null =>
+    familyPlayers.find((fp) => fp.name.toLowerCase() === name.toLowerCase()) ?? null;
   const state: BingoState = {
     ...DEFAULT_BINGO_STATE,
     ...rawState,
@@ -1577,13 +1602,15 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta, onBackToMenu
           {fullCardWinner && (
             <div className="relative overflow-hidden rounded-3xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-500/25 via-yellow-500/15 to-emerald-500/15 p-5 sm:p-6 space-y-3">
               <div className="flex flex-col items-center">
-                <div className="relative inline-flex flex-col items-center animate-celebrate">
-                  <span className="text-3xl sm:text-4xl -mb-2 drop-shadow">👑</span>
-                  <div className="flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full border-4 border-amber-300 bg-slate-900/90 text-6xl sm:text-7xl shadow-xl shadow-amber-500/30">
-                    {getAvatar(fullCardWinner.playerName)}
-                  </div>
-                  <span className="absolute -left-7 top-6 text-2xl">🎉</span>
-                  <span className="absolute -right-7 top-6 text-2xl">✨</span>
+                <div className="relative inline-flex flex-col items-center pt-5">
+                  <PlayerAvatar
+                    player={findFamilyPlayer(fullCardWinner.playerName)}
+                    fallbackEmoji={getAvatar(fullCardWinner.playerName)}
+                    mood="celebrate"
+                    size="xl"
+                  />
+                  <span className="absolute -left-8 top-10 text-2xl">🎉</span>
+                  <span className="absolute -right-8 top-10 text-2xl">✨</span>
                 </div>
                 <p className="mt-3 text-xs font-extrabold uppercase tracking-widest text-amber-300">
                   🏆 Grande Campeão — {fullCardWinner.stageLabel}
@@ -1612,7 +1639,12 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta, onBackToMenu
                     key={w.id}
                     className="flex items-center gap-2.5 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5"
                   >
-                    <span className="text-3xl animate-celebrate">{getAvatar(w.playerName)}</span>
+                    <PlayerAvatar
+                      player={findFamilyPlayer(w.playerName)}
+                      fallbackEmoji={getAvatar(w.playerName)}
+                      mood="celebrate"
+                      size="sm"
+                    />
                     <div className="text-left">
                       <p className="text-sm font-black text-white">{w.playerName}</p>
                       <p className="text-[11px] font-bold text-emerald-200">
@@ -1635,12 +1667,14 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta, onBackToMenu
                 {uniqueCryers.map((f) => (
                   <div
                     key={f.id}
-                    className="flex items-center gap-2.5 rounded-2xl border border-rose-400/40 bg-slate-950/80 px-4 py-2.5"
+                    className="flex items-center gap-3 rounded-2xl border border-rose-400/40 bg-slate-950/80 px-4 py-2.5"
                   >
-                    <div className="relative animate-cry-shake">
-                      <span className="text-3xl">{getAvatar(f.playerName)}</span>
-                      <span className="absolute -bottom-1 -right-2 text-base">😭</span>
-                    </div>
+                    <PlayerAvatar
+                      player={findFamilyPlayer(f.playerName)}
+                      fallbackEmoji={getAvatar(f.playerName)}
+                      mood="cry"
+                      size="sm"
+                    />
                     <div className="text-left">
                       <p className="text-sm font-black text-rose-100">{f.playerName}</p>
                       <p className="text-[11px] font-semibold text-rose-300">
@@ -1778,7 +1812,12 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta, onBackToMenu
                 key={w.id}
                 className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/45 bg-emerald-500/20 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-100"
               >
-                <span className="text-xl">{getAvatar(w.playerName)}</span>
+                <PlayerAvatar
+                  player={findFamilyPlayer(w.playerName)}
+                  fallbackEmoji={getAvatar(w.playerName)}
+                  mood="celebrate"
+                  size="xs"
+                />
                 <span>
                   🏆 <strong>{w.stageLabel}</strong> ({PATTERN_LABELS[w.pattern]}):{' '}
                   <strong className="text-white">{w.playerName}</strong>
@@ -1798,9 +1837,14 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta, onBackToMenu
                 }}
                 className="inline-flex items-center gap-2 rounded-2xl border border-rose-400/55 bg-rose-500/20 px-3.5 py-2 text-xs sm:text-sm font-bold text-rose-100 hover:bg-rose-500/35 transition"
               >
-                <span className="text-xl animate-cry-shake">{getAvatar(f.playerName)}</span>
+                <PlayerAvatar
+                  player={findFamilyPlayer(f.playerName)}
+                  fallbackEmoji={getAvatar(f.playerName)}
+                  mood="cry"
+                  size="xs"
+                />
                 <span>
-                  😭 Alarme falso: <strong>{f.playerName}</strong> — Ir p/ Roleta 🎡
+                  Alarme falso: <strong>{f.playerName}</strong> — Ir p/ Roleta 🎡
                 </span>
               </button>
             ))}
@@ -2124,11 +2168,25 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta, onBackToMenu
       {activeTab === 'players' && (
         <div className="space-y-4 animate-pop-in">
           <div className="rounded-3xl border border-amber-400/25 bg-slate-900/85 p-5 space-y-4">
-            <div>
-              <h2 className="text-xl font-black text-white">Jogadores Participantes</h2>
-              <p className="text-xs sm:text-sm text-slate-400">
-                Cadastre quem está jogando para marcar rapidamente os ganhadores e quem pagará prenda por alarme falso!
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-black text-white">Jogadores Participantes</h2>
+                <p className="text-xs sm:text-sm text-slate-400">
+                  Cadastre quem está jogando para marcar rapidamente os ganhadores e quem pagará prenda!
+                </p>
+              </div>
+              {onOpenFamilyPlayers && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.click();
+                    onOpenFamilyPlayers();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2 text-xs font-black text-amber-200 hover:bg-amber-400/25 transition"
+                >
+                  📸 Foto / Bonequinho
+                </button>
+              )}
             </div>
 
             <div className="flex gap-2">
@@ -2170,12 +2228,21 @@ export const BingoGame: React.FC<BingoGameProps> = ({ onOpenRoleta, onBackToMenu
                               type="button"
                               onClick={() => {
                                 sound.click();
-                                setEditingAvatarPlayer(editingAvatarPlayer === p ? null : p);
+                                if (findFamilyPlayer(p) && onOpenFamilyPlayers) {
+                                  onOpenFamilyPlayers();
+                                } else {
+                                  setEditingAvatarPlayer(editingAvatarPlayer === p ? null : p);
+                                }
                               }}
                               title="Toque para trocar o avatar"
-                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-400/35 bg-amber-400/10 text-2xl hover:bg-amber-400/25 active:scale-95 transition"
+                              className="shrink-0 active:scale-95 transition"
                             >
-                              {getAvatar(p)}
+                              <PlayerAvatar
+                                player={findFamilyPlayer(p)}
+                                fallbackEmoji={getAvatar(p)}
+                                size="sm"
+                                mood="normal"
+                              />
                             </button>
                             <div className="min-w-0">
                               <p className="font-extrabold text-white truncate">{p}</p>

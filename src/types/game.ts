@@ -1,5 +1,6 @@
 export type GameId =
   | 'hub'
+  | 'jogadores'
   | 'bingo'
   | 'mimica'
   | 'amigo-secreto'

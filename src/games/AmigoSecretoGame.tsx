@@ -19,6 +19,7 @@ import {
   AmigoSecretoPair,
   DEFAULT_AMIGO_SECRETO_PAIRS,
 } from '../data/amigoSecretoPairs';
+import { loadFamilyPlayers } from '../types/player';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { sound } from '../utils/sound';
 import { fireConfetti } from '../utils/confetti';
@@ -290,6 +291,19 @@ export const AmigoSecretoGame: React.FC = () => {
               >
                 Digitar nomes da família
               </button>
+              {loadFamilyPlayers().length >= 3 && (
+                <button
+                  onClick={() => {
+                    sound.success();
+                    const fam = loadFamilyPlayers().map((p) => p.name);
+                    setUseCustomNames(true);
+                    setCustomNamesText(fam.join('\n'));
+                  }}
+                  className="rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5 text-sm font-bold text-emerald-200 hover:bg-emerald-500/25 transition"
+                >
+                  👥 Importar Família ({loadFamilyPlayers().length})
+                </button>
+              )}
             </div>
 
             {!useCustomNames ? (

@@ -15,6 +15,7 @@ import {
   Shuffle,
 } from 'lucide-react';
 import { DUVIDO_CHALLENGES, DuvidoChallenge } from '../data/duvidoChallenges';
+import { loadFamilyPlayers } from '../types/player';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { sound } from '../utils/sound';
 import { fireConfetti } from '../utils/confetti';
@@ -243,6 +244,28 @@ export const DuvidoGame: React.FC<DuvidoGameProps> = ({ onOpenRoleta }) => {
         {/* Expanded Players Editor */}
         {showPlayers && (
           <div className="space-y-3 pt-2 border-t border-white/10 animate-pop-in">
+            {loadFamilyPlayers().length > 0 && (
+              <button
+                onClick={() => {
+                  sound.success();
+                  const fam = loadFamilyPlayers();
+                  setPlayers((prev) => {
+                    const existing = new Set(prev.map((p) => p.name.toLowerCase()));
+                    const next = [...prev];
+                    for (const fp of fam) {
+                      if (!existing.has(fp.name.toLowerCase())) {
+                        next.push({ id: fp.id, name: fp.name, score: 0 });
+                        existing.add(fp.name.toLowerCase());
+                      }
+                    }
+                    return next;
+                  });
+                }}
+                className="w-full rounded-2xl border border-emerald-400/35 bg-emerald-500/15 py-2 text-xs font-black text-emerald-200 hover:bg-emerald-500/25 transition"
+              >
+                👥 Importar Jogadores da Família ({loadFamilyPlayers().length})
+              </button>
+            )}
             <div className="flex gap-2">
               <input
                 type="text"
