@@ -13,6 +13,7 @@ import { RoletaGame } from './games/RoletaGame';
 import { CincoSegundosGame } from './games/CincoSegundosGame';
 import { BatataQuenteGame } from './games/BatataQuenteGame';
 import { EuNuncaGame } from './games/EuNuncaGame';
+import { DuvidoGame } from './games/DuvidoGame';
 import { sound } from './utils/sound';
 
 export function App() {
@@ -54,6 +55,8 @@ export function App() {
         return <BatataQuenteGame />;
       case 'eu-nunca':
         return <EuNuncaGame />;
+      case 'duvido':
+        return <DuvidoGame onOpenRoleta={() => setActiveGame('roleta')} />;
       default:
         return null;
     }

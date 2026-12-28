@@ -25,7 +25,7 @@ export const Hub: React.FC<HubProps> = ({ onSelectGame, soundEnabled, onToggleSo
               Ano Novo em Família
             </h1>
             <p className="text-sm sm:text-base text-slate-300/90 max-w-xl">
-              10 jogos prontos para animar a virada na sala, na varanda ou espelhado na TV.
+              {GAMES.length} jogos prontos para animar a virada na sala, na varanda ou espelhado na TV.
             </p>
           </div>
 
@@ -52,7 +52,7 @@ export const Hub: React.FC<HubProps> = ({ onSelectGame, soundEnabled, onToggleSo
             <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
               <span>Escolha a brincadeira</span>
               <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
-                10 jogos
+                {GAMES.length} jogos
               </span>
             </h2>
             <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">

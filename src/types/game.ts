@@ -9,7 +9,8 @@ export type GameId =
   | 'roleta'
   | 'cinco-segundos'
   | 'batata-quente'
-  | 'eu-nunca';
+  | 'eu-nunca'
+  | 'duvido';
 
 export interface GameMeta {
   id: Exclude<GameId, 'hub'>;
@@ -133,5 +134,16 @@ export const GAMES: GameMeta[] = [
     accentTo: 'to-blue-500/10',
     borderGlow: 'border-indigo-400/35 hover:border-indigo-300/70',
     iconBg: 'bg-indigo-500/20 text-indigo-300',
+  },
+  {
+    id: 'duvido',
+    title: 'Duvido!',
+    subtitle: 'Leilão de apostas e desafios: dê lances até alguém gritar DUVIDO!',
+    badge: 'Novo',
+    emoji: '🤨',
+    accentFrom: 'from-fuchsia-500/20',
+    accentTo: 'to-amber-500/10',
+    borderGlow: 'border-fuchsia-400/40 hover:border-fuchsia-300/75',
+    iconBg: 'bg-fuchsia-500/20 text-fuchsia-300',
   },
 ];
