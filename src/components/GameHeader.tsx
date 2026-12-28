@@ -6,6 +6,7 @@ interface GameHeaderProps {
   title: string;
   emoji: string;
   onBack: () => void;
+  backLabel?: string;
   soundEnabled: boolean;
   onToggleSound: () => void;
   rightSlot?: React.ReactNode;
@@ -15,6 +16,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
   title,
   emoji,
   onBack,
+  backLabel = 'Menu',
   soundEnabled,
   onToggleSound,
   rightSlot,
@@ -30,7 +32,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
           className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-sm font-bold text-amber-200 hover:bg-amber-400/20 active:scale-95 transition"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Menu</span>
+          <span>{backLabel}</span>
         </button>
 
         <div className="flex items-center gap-2 min-w-0">

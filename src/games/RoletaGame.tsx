@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Plus, Trash2, RotateCcw, Sparkles, Users, PartyPopper } from 'lucide-react';
+import { Plus, Trash2, RotateCcw, Sparkles, Users, PartyPopper, ArrowLeft } from 'lucide-react';
 import { DEFAULT_ROLETA_ITEMS } from '../data/gamesData';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { sound } from '../utils/sound';
@@ -29,7 +29,12 @@ const FAMILY_PRESET = [
   'Anfitrião da Festa',
 ];
 
-export const RoletaGame: React.FC = () => {
+interface RoletaGameProps {
+  returnLabel?: string;
+  onReturn?: () => void;
+}
+
+export const RoletaGame: React.FC<RoletaGameProps> = ({ returnLabel, onReturn }) => {
   const [items, setItems] = useLocalStorage<string[]>('anf_roleta_items', DEFAULT_ROLETA_ITEMS);
   const [newItem, setNewItem] = useState('');
   const [spinning, setSpinning] = useState(false);
@@ -197,11 +202,25 @@ export const RoletaGame: React.FC = () => {
         </div>
 
         {winner && (
-          <div className="w-full max-w-md rounded-2xl border border-amber-400/50 bg-amber-400/15 p-4 text-center animate-pop-in">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-amber-300 mb-1">
-              🎉 Resultado da Roleta
-            </p>
-            <p className="text-xl sm:text-2xl font-black text-white">{winner}</p>
+          <div className="w-full max-w-md rounded-2xl border border-amber-400/50 bg-amber-400/15 p-4 text-center space-y-3 animate-pop-in">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-300 mb-1">
+                🎉 Resultado da Roleta
+              </p>
+              <p className="text-xl sm:text-2xl font-black text-white">{winner}</p>
+            </div>
+            {onReturn && returnLabel && (
+              <button
+                onClick={() => {
+                  sound.click();
+                  onReturn();
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-500/20 py-3 px-4 text-sm font-black text-emerald-200 hover:bg-emerald-500/30 active:scale-95 transition"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Prenda paga! Voltar para {returnLabel}
+              </button>
+            )}
           </div>
         )}
 

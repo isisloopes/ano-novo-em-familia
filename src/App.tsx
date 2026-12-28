@@ -18,11 +18,33 @@ import { sound } from './utils/sound';
 
 export function App() {
   const [activeGame, setActiveGame] = useState<GameId>('hub');
+  const [returnToGame, setReturnToGame] = useState<Exclude<GameId, 'hub'> | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => sound.isEnabled());
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [activeGame]);
+
+  const openGameFromHub = (g: Exclude<GameId, 'hub'>) => {
+    setReturnToGame(null);
+    setActiveGame(g);
+  };
+
+  const openRoletaFrom = (source: Exclude<GameId, 'hub'>) => {
+    setReturnToGame(source);
+    setActiveGame('roleta');
+  };
+
+  const handleHeaderBack = () => {
+    if (activeGame === 'roleta' && returnToGame) {
+      const target = returnToGame;
+      setReturnToGame(null);
+      setActiveGame(target);
+    } else {
+      setReturnToGame(null);
+      setActiveGame('hub');
+    }
+  };
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -38,8 +60,11 @@ export function App() {
       case 'bingo':
         return (
           <BingoGame
-            onOpenRoleta={() => setActiveGame('roleta')}
-            onBackToMenu={() => setActiveGame('hub')}
+            onOpenRoleta={() => openRoletaFrom('bingo')}
+            onBackToMenu={() => {
+              setReturnToGame(null);
+              setActiveGame('hub');
+            }}
           />
         );
       case 'mimica':
@@ -53,7 +78,16 @@ export function App() {
       case 'impostor':
         return <ImpostorGame />;
       case 'roleta':
-        return <RoletaGame />;
+        return (
+          <RoletaGame
+            returnLabel={
+              returnToGame
+                ? GAMES.find((g) => g.id === returnToGame)?.title
+                : undefined
+            }
+            onReturn={returnToGame ? handleHeaderBack : undefined}
+          />
+        );
       case 'cinco-segundos':
         return <CincoSegundosGame />;
       case 'batata-quente':
@@ -61,7 +95,7 @@ export function App() {
       case 'eu-nunca':
         return <EuNuncaGame />;
       case 'duvido':
-        return <DuvidoGame onOpenRoleta={() => setActiveGame('roleta')} />;
+        return <DuvidoGame onOpenRoleta={() => openRoletaFrom('duvido')} />;
       default:
         return null;
     }
@@ -71,7 +105,7 @@ export function App() {
     <div className="min-h-screen festive-bg text-slate-100">
       {activeGame === 'hub' ? (
         <Hub
-          onSelectGame={(g) => setActiveGame(g)}
+          onSelectGame={openGameFromHub}
           soundEnabled={soundEnabled}
           onToggleSound={toggleSound}
         />
@@ -81,7 +115,12 @@ export function App() {
             <GameHeader
               title={currentMeta.title}
               emoji={currentMeta.emoji}
-              onBack={() => setActiveGame('hub')}
+              onBack={handleHeaderBack}
+              backLabel={
+                activeGame === 'roleta' && returnToGame
+                  ? `Voltar p/ ${GAMES.find((g) => g.id === returnToGame)?.title ?? 'Jogo'}`
+                  : 'Menu'
+              }
               soundEnabled={soundEnabled}
               onToggleSound={toggleSound}
             />
@@ -92,6 +131,7 @@ export function App() {
           <button
             onClick={() => {
               sound.click();
+              setReturnToGame(null);
               setActiveGame('hub');
             }}
             aria-label="Voltar ao menu principal"
