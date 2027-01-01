@@ -70,7 +70,11 @@ const MOUTH_STYLE_LABELS: { id: MouthStyle; label: string }[] = [
 
 const MEDIA_ACCEPT = 'image/*,video/mp4,video/webm,.mp4,.webm';
 
-export const FamilyPlayersPage: React.FC = () => {
+interface FamilyPlayersPageProps {
+  onOpenStudio?: () => void;
+}
+
+export const FamilyPlayersPage: React.FC<FamilyPlayersPageProps> = ({ onOpenStudio }) => {
   const [players, setPlayers] = useLocalStorage<FamilyPlayer[]>(
     FAMILY_PLAYERS_STORAGE_KEY,
     []
@@ -454,6 +458,22 @@ export const FamilyPlayersPage: React.FC = () => {
               <p className="text-xs text-slate-300 text-center">
                 Envie fotos ou <strong>vídeos curtos (.mp4, .webm) e GIFs</strong> de corpo inteiro! Salvos em alta capacidade no aparelho (IndexedDB, 100% offline).
               </p>
+
+              {onOpenStudio && (
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      onOpenStudio();
+                    }}
+                    className="inline-flex items-center gap-2 rounded-2xl border border-fuchsia-400/40 bg-gradient-to-r from-fuchsia-500/20 to-amber-500/20 px-4 py-2.5 text-xs font-black text-fuchsia-100 hover:border-fuchsia-300/75 hover:brightness-110 active:scale-95 transition"
+                  >
+                    <Sparkles className="w-4 h-4 text-fuchsia-300" />
+                    Criar vídeos Comemorando e Chorando no Estúdio IA (Grátis)
+                  </button>
+                </div>
+              )}
 
               <input
                 ref={cameraInputRef}

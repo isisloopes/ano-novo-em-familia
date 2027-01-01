@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, Volume2, VolumeX, WifiOff, Users, ChevronRight } from 'lucide-react';
+import { Sparkles, Volume2, VolumeX, WifiOff, Users, ChevronRight, Clapperboard } from 'lucide-react';
 import { GAMES, GameId } from '../types/game';
 import { CountdownBanner } from './CountdownBanner';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -49,46 +49,76 @@ export const Hub: React.FC<HubProps> = ({ onSelectGame, soundEnabled, onToggleSo
         {/* Midnight Countdown */}
         <CountdownBanner />
 
-        {/* Global Family Players & Avatars Banner */}
-        <button
-          onClick={() => {
-            sound.click();
-            onSelectGame('jogadores');
-          }}
-          className="w-full group flex items-center justify-between gap-3 rounded-3xl border border-amber-400/35 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-fuchsia-500/15 p-4 sm:p-5 text-left hover:border-amber-300/70 active:scale-[0.99] transition shadow-lg"
-        >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
-              <Users className="w-6 h-6" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black text-white group-hover:text-amber-200 transition">
-                  Jogadores da Família
-                </h2>
-                <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
-                  {familyPlayers.length} cadastrado{familyPlayers.length === 1 ? '' : 's'}
-                </span>
+        {/* Global Family Players & Avatar Video Studio Banners */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <button
+            onClick={() => {
+              sound.click();
+              onSelectGame('jogadores');
+            }}
+            className="w-full group flex items-center justify-between gap-3 rounded-3xl border border-amber-400/35 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-fuchsia-500/15 p-4 sm:p-5 text-left hover:border-amber-300/70 active:scale-[0.99] transition shadow-lg"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
+                <Users className="w-6 h-6" />
               </div>
-              <p className="text-xs sm:text-sm text-slate-300 truncate">
-                {familyPlayers.length === 0
-                  ? 'Cadastre fotos ou bonequinhos uma vez para comemorar e chorar nos jogos!'
-                  : 'Toque para adicionar fotos, editar avatares ou gerenciar participantes'}
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base sm:text-lg font-black text-white group-hover:text-amber-200 transition">
+                    Jogadores da Família
+                  </h2>
+                  <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
+                    {familyPlayers.length} cadastrado{familyPlayers.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-300 truncate">
+                  {familyPlayers.length === 0
+                    ? 'Cadastre fotos ou bonequinhos uma vez para os jogos!'
+                    : 'Adicionar fotos, editar avatares ou gerenciar participantes'}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {familyPlayers.length > 0 && (
-              <div className="hidden sm:flex -space-x-2">
-                {familyPlayers.slice(0, 5).map((p) => (
-                  <PlayerAvatar key={p.id} player={p} size="xs" mood="normal" />
-                ))}
+            <div className="flex items-center gap-2 shrink-0">
+              {familyPlayers.length > 0 && (
+                <div className="hidden sm:flex -space-x-2">
+                  {familyPlayers.slice(0, 4).map((p) => (
+                    <PlayerAvatar key={p.id} player={p} size="xs" mood="normal" />
+                  ))}
+                </div>
+              )}
+              <ChevronRight className="w-5 h-5 text-amber-300 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+          </button>
+
+          <button
+            onClick={() => {
+              sound.click();
+              onSelectGame('estudio-avatares');
+            }}
+            className="w-full group flex items-center justify-between gap-3 rounded-3xl border border-fuchsia-400/35 bg-gradient-to-r from-fuchsia-500/15 via-slate-900/90 to-sky-500/15 p-4 sm:p-5 text-left hover:border-fuchsia-300/75 active:scale-[0.99] transition shadow-lg"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-fuchsia-400/20 text-fuchsia-300">
+                <Clapperboard className="w-6 h-6" />
               </div>
-            )}
-            <ChevronRight className="w-5 h-5 text-amber-300 group-hover:translate-x-0.5 transition-transform" />
-          </div>
-        </button>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base sm:text-lg font-black text-white group-hover:text-fuchsia-200 transition">
+                    Estúdio de Avatares IA
+                  </h2>
+                  <span className="rounded-full bg-fuchsia-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-fuchsia-200">
+                    Grátis • MP4
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-300 truncate">
+                  Envie a foto fixa e gere os vídeos Comemorando 👑 e Chorando 😭
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-fuchsia-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+          </button>
+        </div>
 
         {/* Games Grid */}
         <section aria-label="Escolha um jogo">

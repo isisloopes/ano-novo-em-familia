@@ -1,6 +1,7 @@
 export type GameId =
   | 'hub'
   | 'jogadores'
+  | 'estudio-avatares'
   | 'bingo'
   | 'mimica'
   | 'amigo-secreto'

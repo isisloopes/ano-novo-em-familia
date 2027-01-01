@@ -57,6 +57,32 @@ export async function saveMediaBlob(id: string, blob: Blob, mimeType?: string): 
   objectUrlCache.set(id, { url, mimeType: finalMime });
 }
 
+export async function getMediaBlob(
+  id: string
+): Promise<{ blob: Blob; mimeType: string; url: string } | null> {
+  try {
+    const db = await openDB();
+    const record = await new Promise<MediaRecord | undefined>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(id);
+      req.onsuccess = () => resolve(req.result as MediaRecord | undefined);
+      req.onerror = () => reject(req.error);
+    });
+
+    if (!record || !record.blob) return null;
+    const mimeType = record.mimeType || record.blob.type;
+    const cached = objectUrlCache.get(id);
+    if (cached) {
+      return { blob: record.blob, mimeType, url: cached.url };
+    }
+    const url = URL.createObjectURL(record.blob);
+    objectUrlCache.set(id, { url, mimeType });
+    return { blob: record.blob, mimeType, url };
+  } catch {
+    return null;
+  }
+}
+
 export async function getMediaUrl(
   id: string
 ): Promise<{ url: string; mimeType: string } | null> {

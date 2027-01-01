@@ -4,6 +4,7 @@ import { GAMES, GameId } from './types/game';
 import { Hub } from './components/Hub';
 import { GameHeader } from './components/GameHeader';
 import { FamilyPlayersPage } from './components/FamilyPlayersPage';
+import { AvatarStudioPage } from './components/AvatarStudioPage';
 import { BingoGame } from './games/BingoGame';
 import { MimicaGame } from './games/MimicaGame';
 import { AmigoSecretoGame } from './games/AmigoSecretoGame';
@@ -59,7 +60,23 @@ export function App() {
   const renderGame = () => {
     switch (activeGame) {
       case 'jogadores':
-        return <FamilyPlayersPage />;
+        return (
+          <FamilyPlayersPage
+            onOpenStudio={() => {
+              setReturnToGame(null);
+              setActiveGame('estudio-avatares');
+            }}
+          />
+        );
+      case 'estudio-avatares':
+        return (
+          <AvatarStudioPage
+            onOpenFamilyPlayers={() => {
+              setReturnToGame(null);
+              setActiveGame('jogadores');
+            }}
+          />
+        );
       case 'bingo':
         return (
           <BingoGame
@@ -122,6 +139,15 @@ export function App() {
             <GameHeader
               title="Jogadores da Família"
               emoji="👥"
+              onBack={handleHeaderBack}
+              backLabel="Menu"
+              soundEnabled={soundEnabled}
+              onToggleSound={toggleSound}
+            />
+          ) : activeGame === 'estudio-avatares' ? (
+            <GameHeader
+              title="Estúdio de Avatares IA"
+              emoji="🎬"
               onBack={handleHeaderBack}
               backLabel="Menu"
               soundEnabled={soundEnabled}
