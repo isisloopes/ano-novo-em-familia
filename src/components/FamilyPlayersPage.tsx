@@ -10,6 +10,7 @@ import {
   UserPlus,
   X,
   Film,
+  Trophy,
 } from 'lucide-react';
 import {
   FamilyPlayer,
@@ -28,6 +29,7 @@ import {
 } from '../types/player';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { PlayerAvatar, AvatarMood } from './PlayerAvatar';
+import { VictoryPreviewModal } from './VictoryPreviewModal';
 import {
   prepareMediaBlob,
   saveMediaBlob,
@@ -97,6 +99,7 @@ export const FamilyPlayersPage: React.FC = () => {
   const [cartoon, setCartoon] = useState<CartoonConfig>(() => defaultCartoonForGender('F'));
   const [previewMood, setPreviewMood] = useState<AvatarMood>('normal');
   const [uploadingSlot, setUploadingSlot] = useState<'normal' | 'celebrate' | 'cry' | null>(null);
+  const [victoryPreviewWinnerId, setVictoryPreviewWinnerId] = useState<string | null>(null);
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -796,9 +799,24 @@ export const FamilyPlayersPage: React.FC = () => {
 
       {/* Registered Family Players List */}
       <div className="space-y-3">
-        <h3 className="text-base font-black text-amber-200">
-          Família Cadastrada ({players.length})
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <h3 className="text-base font-black text-amber-200">
+            Família Cadastrada ({players.length})
+          </h3>
+          {players.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                sound.click();
+                setVictoryPreviewWinnerId(players[0].id);
+              }}
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-4 py-2.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-105 active:scale-95 transition"
+            >
+              <Trophy className="w-4 h-4" />
+              Ver Prévia: Vitória e Chororô
+            </button>
+          )}
+        </div>
 
         {players.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-white/15 bg-slate-900/50 p-8 text-center text-sm text-slate-400">
@@ -811,6 +829,9 @@ export const FamilyPlayersPage: React.FC = () => {
                 isVideoMime(p.photoMime) ||
                 isVideoMime(p.celebrateMime) ||
                 isVideoMime(p.cryMime);
+              const hasPNormal = Boolean(p.photoMediaId || p.photoDataUrl);
+              const hasPCelebrate = Boolean(p.celebrateMediaId || p.celebratePhotoDataUrl);
+              const hasPCry = Boolean(p.cryMediaId || p.cryPhotoDataUrl);
               return (
                 <div
                   key={p.id}
@@ -825,17 +846,53 @@ export const FamilyPlayersPage: React.FC = () => {
                           “{p.nickname}”
                         </p>
                       )}
-                      <span className="inline-block mt-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        {p.avatarType === 'photo'
-                          ? hasVideo
-                            ? '🎬 Vídeo / Avatar'
-                            : '📸 Foto / Avatar'
-                          : '🎨 Bonequinho'}
-                      </span>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          {p.avatarType === 'photo'
+                            ? hasVideo
+                              ? '🎬 Vídeo / Avatar'
+                              : '📸 Foto / Avatar'
+                            : '🎨 Bonequinho'}
+                        </span>
+                        {p.avatarType === 'photo' && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold">
+                            <span
+                              title={hasPNormal ? 'Normal cadastrado' : 'Sem avatar normal'}
+                              className={hasPNormal ? 'opacity-100' : 'opacity-25'}
+                            >
+                              😊
+                            </span>
+                            <span
+                              title={hasPCelebrate ? 'Comemorando cadastrado' : 'Sem vídeo/foto comemorando'}
+                              className={hasPCelebrate ? 'opacity-100' : 'opacity-25'}
+                            >
+                              👑
+                            </span>
+                            <span
+                              title={hasPCry ? 'Chorando cadastrado' : 'Sem vídeo/foto chorando'}
+                              className={hasPCry ? 'opacity-100' : 'opacity-25'}
+                            >
+                              😭
+                            </span>
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        setVictoryPreviewWinnerId(p.id);
+                      }}
+                      aria-label={`Ver prévia de ${p.name} ganhando`}
+                      title={`Simular ${p.name} ganhando`}
+                      className="p-2.5 rounded-xl bg-amber-400/15 text-amber-300 hover:bg-amber-400/30 hover:text-amber-100 transition"
+                    >
+                      <Trophy className="w-4 h-4" />
+                    </button>
                     <button
                       onClick={() => startEditing(p)}
                       aria-label={`Editar ${p.name}`}
@@ -857,6 +914,14 @@ export const FamilyPlayersPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {victoryPreviewWinnerId && (
+        <VictoryPreviewModal
+          players={players}
+          initialWinnerId={victoryPreviewWinnerId}
+          onClose={() => setVictoryPreviewWinnerId(null)}
+        />
+      )}
     </div>
   );
 };
