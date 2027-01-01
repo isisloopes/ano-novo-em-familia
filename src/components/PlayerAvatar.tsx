@@ -26,10 +26,10 @@ const CIRCLE_SIZE_CLASSES: Record<AvatarSize, string> = {
 
 const FULLBODY_SIZE_CLASSES: Record<AvatarSize, string> = {
   xs: 'w-12 aspect-[2/3] text-2xl',
-  sm: 'w-20 aspect-[2/3] text-4xl',
-  md: 'w-32 aspect-[2/3] text-5xl',
-  lg: 'w-40 sm:w-44 aspect-[2/3] text-6xl',
-  xl: 'w-48 sm:w-56 aspect-[2/3] text-7xl',
+  sm: 'w-20 sm:w-24 aspect-[2/3] text-4xl',
+  md: 'w-28 sm:w-32 aspect-[2/3] text-5xl',
+  lg: 'w-36 sm:w-44 aspect-[2/3] text-6xl',
+  xl: 'w-44 sm:w-52 aspect-[2/3] text-7xl',
 };
 
 const CartoonSVG: React.FC<{ config: CartoonConfig; mood: AvatarMood }> = ({ config, mood }) => {
@@ -558,9 +558,15 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
     <div className={`relative inline-flex flex-col items-center justify-center shrink-0 ${className}`}>
       {/* Funny Speech Bubble (e.g. "NÃO FOI DESSA VEZ!") */}
       {speechBubble && (
-        <div className="relative mb-2 z-30 rounded-2xl border-2 border-rose-300 bg-white px-3.5 py-1.5 text-center text-xs sm:text-sm font-black uppercase tracking-wide text-rose-600 shadow-lg animate-pop-in">
+        <div
+          className={`relative mb-1.5 z-30 rounded-xl border-2 border-rose-300 bg-white text-center font-black uppercase tracking-wide text-rose-600 shadow-lg animate-pop-in leading-tight ${
+            isLarge
+              ? 'px-3.5 py-1.5 text-xs sm:text-sm'
+              : 'px-2 py-1 text-[9px] sm:text-[10px]'
+          }`}
+        >
           {speechBubble}
-          <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[8px] border-t-white" />
+          <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[7px] border-t-white" />
         </div>
       )}
 

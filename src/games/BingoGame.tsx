@@ -1646,14 +1646,19 @@ export const BingoGame: React.FC<BingoGameProps> = ({
       falseAlarms.map((f) => [f.playerName.toLowerCase(), f])
     );
 
-    // Build list of ALL other participating players (excluding the Full Card grand champion)
-    const winnerNameLower = fullCardWinner?.playerName.toLowerCase() ?? '';
+    // Build list of ALL other participating players (excluding the Full Card & Cinquina winners)
+    const winnerNamesLower = new Set<string>(
+      [
+        fullCardWinner?.playerName.toLowerCase(),
+        ...cinquinaWinners.map((w) => w.playerName.toLowerCase()),
+      ].filter((v): v is string => Boolean(v))
+    );
     const allOtherNamesSet = new Set<string>();
     const otherPlayersList: { name: string; falseAlarm?: FalseAlarmRecord }[] = [];
 
     for (const pName of [...players, ...falseAlarms.map((f) => f.playerName)]) {
       const key = pName.toLowerCase();
-      if (key === winnerNameLower || allOtherNamesSet.has(key)) continue;
+      if (winnerNamesLower.has(key) || allOtherNamesSet.has(key)) continue;
       allOtherNamesSet.add(key);
       otherPlayersList.push({
         name: pName,
@@ -1664,91 +1669,95 @@ export const BingoGame: React.FC<BingoGameProps> = ({
     const hasAnyFalseAlarm = falseAlarms.length > 0;
 
     return (
-      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#060A14]/95 p-4 backdrop-blur-lg overflow-y-auto">
-        <div className="w-full max-w-2xl rounded-[2rem] border-2 border-amber-400/60 bg-gradient-to-b from-[#161D36] via-[#0F172A] to-[#1E1433] p-6 sm:p-8 text-center space-y-6 shadow-2xl shadow-amber-500/20 my-auto animate-pop-in">
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#060A14]/95 p-3 sm:p-4 backdrop-blur-lg overflow-y-auto">
+        <div className="w-full max-w-6xl rounded-[2rem] border-2 border-amber-400/60 bg-gradient-to-b from-[#161D36] via-[#0F172A] to-[#1E1433] p-4 sm:p-6 text-center space-y-5 shadow-2xl shadow-amber-500/20 my-auto animate-pop-in">
           {/* Header */}
-          <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/50 bg-amber-400/20 px-4 py-1 text-xs font-black uppercase tracking-widest text-amber-200">
+          <div className="space-y-0.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/50 bg-amber-400/20 px-4 py-0.5 text-[11px] font-black uppercase tracking-widest text-amber-200">
               🎆 FIM DA RODADA DE BINGO! 🥂
             </span>
-            <h2 className="text-3xl sm:text-5xl font-black text-gold-gradient leading-tight">
+            <h2 className="text-2xl sm:text-4xl font-black text-gold-gradient leading-tight">
               PARABÉNS AOS CAMPEÕES!
             </h2>
           </div>
 
-          {/* Grand Champion Stage (Cartela Cheia) — Full Body Vertical Showcase */}
-          {fullCardWinner && (
-            <div className="relative overflow-hidden rounded-3xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-500/25 via-yellow-500/15 to-emerald-500/15 p-5 sm:p-6 space-y-3">
-              <div className="flex flex-col items-center">
-                <div className="relative inline-flex flex-col items-center pt-6">
-                  <PlayerAvatar
-                    player={findFamilyPlayer(fullCardWinner.playerName)}
-                    fallbackEmoji={getAvatar(fullCardWinner.playerName)}
-                    mood="celebrate"
-                    size="xl"
-                    variant="fullbody"
-                  />
-                  <span className="absolute -left-8 top-14 text-3xl animate-bounce">🎉</span>
-                  <span className="absolute -right-8 top-14 text-3xl animate-bounce">✨</span>
-                </div>
-                <p className="mt-4 text-xs font-extrabold uppercase tracking-widest text-amber-300">
-                  🏆 Grande Campeão — {fullCardWinner.stageLabel}
-                </p>
-                <p className="text-2xl sm:text-4xl font-black text-white">
-                  {fullCardWinner.playerName}
-                </p>
-                {fullCardWinner.tiebreakerBall && (
-                  <span className="mt-1 rounded-full bg-amber-400/25 px-3 py-0.5 text-xs font-bold text-amber-200">
-                    ⚔️ Venceu no desempate com a pedra {fullCardWinner.tiebreakerBall}!
-                  </span>
+          {/* Winners Row: Grand Champion (Larger) + Cinquina Winners (Slightly Smaller) side by side */}
+          {(fullCardWinner || cinquinaWinners.length > 0) && (
+            <div className="relative overflow-hidden rounded-3xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-500/25 via-yellow-500/15 to-emerald-500/15 px-4 py-5 sm:px-6 sm:py-6">
+              <div className="flex flex-wrap items-end justify-center gap-6 sm:gap-10">
+                {fullCardWinner && (
+                  <div className="flex flex-col items-center">
+                    <div className="relative inline-flex flex-col items-center pt-5">
+                      <PlayerAvatar
+                        player={findFamilyPlayer(fullCardWinner.playerName)}
+                        fallbackEmoji={getAvatar(fullCardWinner.playerName)}
+                        mood="celebrate"
+                        size="lg"
+                        variant="fullbody"
+                      />
+                      <span className="absolute -left-7 top-12 text-2xl sm:text-3xl animate-bounce">
+                        🎉
+                      </span>
+                      <span className="absolute -right-7 top-12 text-2xl sm:text-3xl animate-bounce">
+                        ✨
+                      </span>
+                    </div>
+                    <p className="mt-3 text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
+                      🏆 Grande Campeão — {fullCardWinner.stageLabel}
+                    </p>
+                    <p className="text-2xl sm:text-3xl font-black text-white leading-tight">
+                      {fullCardWinner.playerName}
+                    </p>
+                    {fullCardWinner.tiebreakerBall && (
+                      <span className="mt-1 rounded-full bg-amber-400/25 px-3 py-0.5 text-xs font-bold text-amber-200">
+                        ⚔️ Venceu no desempate com a pedra {fullCardWinner.tiebreakerBall}!
+                      </span>
+                    )}
+                  </div>
                 )}
-              </div>
-            </div>
-          )}
 
-          {/* Cinquina Winners */}
-          {cinquinaWinners.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
-                🏅 Vencedores das Cinquinas
-              </p>
-              <div className="flex flex-wrap justify-center gap-3">
                 {cinquinaWinners.map((w) => (
                   <div
                     key={w.id}
-                    className="flex items-center gap-2.5 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5"
+                    className="flex flex-col items-center rounded-3xl border border-emerald-400/45 bg-emerald-950/40 px-4 py-3.5 shadow-lg"
                   >
-                    <PlayerAvatar
-                      player={findFamilyPlayer(w.playerName)}
-                      fallbackEmoji={getAvatar(w.playerName)}
-                      mood="celebrate"
-                      size="sm"
-                    />
-                    <div className="text-left">
-                      <p className="text-sm font-black text-white">{w.playerName}</p>
-                      <p className="text-[11px] font-bold text-emerald-200">
-                        {w.stageLabel} ({PATTERN_LABELS[w.pattern]})
-                      </p>
+                    <div className="pt-2">
+                      <PlayerAvatar
+                        player={findFamilyPlayer(w.playerName)}
+                        fallbackEmoji={getAvatar(w.playerName)}
+                        mood="celebrate"
+                        size="md"
+                        variant="fullbody"
+                      />
                     </div>
+                    <p className="mt-2.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
+                      🏅 {w.stageLabel}
+                    </p>
+                    <p className="text-lg sm:text-xl font-black text-white leading-tight">
+                      {w.playerName}
+                    </p>
+                    <span className="text-[11px] font-semibold text-emerald-200/80">
+                      {PATTERN_LABELS[w.pattern]}
+                    </span>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {/* All Other Players Crying — Full Body with Funny Speech Bubble */}
+          {/* All Other Players Crying — Side by Side Underneath the Winners */}
           {otherPlayersList.length > 0 && (
-            <div className="rounded-3xl border border-rose-400/45 bg-rose-950/35 p-4 sm:p-5 space-y-4">
+            <div className="rounded-3xl border border-rose-400/45 bg-rose-950/35 p-3.5 sm:p-4 space-y-3">
               <p className="text-xs font-extrabold uppercase tracking-wider text-rose-300">
                 {hasAnyFalseAlarm
                   ? '😭 Chororô da Rodada — Quem deu Alarme Falso paga Prenda! 🎡'
                   : '😭 Chororô da Rodada — Não foi dessa vez!'}
               </p>
-              <div className="flex flex-wrap justify-center gap-4">
+              <div className="flex flex-nowrap items-end justify-start sm:justify-center gap-2.5 sm:gap-3 overflow-x-auto pb-1">
                 {otherPlayersList.map((entry) => (
                   <div
                     key={entry.name}
-                    className={`flex flex-col items-center gap-2 rounded-3xl border p-4 ${
+                    className={`shrink-0 w-[124px] sm:w-[138px] flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 ${
                       entry.falseAlarm
                         ? 'border-rose-400/70 bg-rose-950/60 shadow-lg shadow-rose-500/15'
                         : 'border-sky-400/30 bg-slate-950/80'
@@ -1758,20 +1767,22 @@ export const BingoGame: React.FC<BingoGameProps> = ({
                       player={findFamilyPlayer(entry.name)}
                       fallbackEmoji={getAvatar(entry.name)}
                       mood="cry"
-                      size="md"
+                      size="sm"
                       variant="fullbody"
                       speechBubble={
                         entry.falseAlarm ? 'ALARME FALSO! 😭' : 'NÃO FOI DESSA VEZ!'
                       }
                     />
-                    <div className="text-center">
-                      <p className="text-base font-black text-rose-100">{entry.name}</p>
+                    <div className="text-center w-full">
+                      <p className="text-xs sm:text-sm font-black text-rose-100 truncate">
+                        {entry.name}
+                      </p>
                       {entry.falseAlarm ? (
-                        <p className="text-[11px] font-bold text-rose-300">
-                          🎡 Alarme falso ({PATTERN_LABELS[entry.falseAlarm.pattern]}) — Paga prenda!
+                        <p className="text-[10px] font-bold text-rose-300 leading-tight">
+                          🎡 Paga prenda!
                         </p>
                       ) : (
-                        <p className="text-[11px] font-semibold text-sky-300/90">
+                        <p className="text-[10px] font-semibold text-sky-300/90 leading-tight">
                           Ficou no quase... 💧
                         </p>
                       )}
